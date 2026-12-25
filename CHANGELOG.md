@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/chenhunghan/fi-pollen-mcp-app/compare/fi-pollen-mcp-app-v0.1.0...fi-pollen-mcp-app-v0.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* list each release in the official MCP registry ([#2](https://github.com/chenhunghan/fi-pollen-mcp-app/issues/2)) ([fd71ef0](https://github.com/chenhunghan/fi-pollen-mcp-app/commit/fd71ef01bc20b8c6291faaef8b538c693185a845))
+
 ## 0.1.0 (2026-12-25)
 
 

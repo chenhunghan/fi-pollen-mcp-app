@@ -1,6 +1,6 @@
 {
   "name": "fi-pollen-mcp-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "MCP server for pollen in Finland: ask Claude, ChatGPT or another AI assistant how much birch, alder, grass or mugwort pollen there is today, whether pine is in the air, and when each season usually starts. Siitepölytilanne tekoälyavustajalle. Unofficial. Runs on your own computer or your own Cloudflare Worker.",
   "keywords": [
