@@ -1,0 +1,15 @@
+fi-pollen-mcp-app
+
+The MIT licence in LICENSE covers the program. It doesn't cover the table of
+usual days in src/usual.ts, which was computed from this work:
+
+  Turun yliopisto, "Turun siitepölydata 1974–2013"
+  https://doi.org/10.5281/zenodo.53963
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  Changed: for each plant and year the days were computed on which 5 % of the
+  year's pollen had come, most came, and 95 % had come, and of those the 10th,
+  50th and 90th percentile over the years (scripts/usual.mjs).
+
+Nothing else of the sources is in this repository. The program names them in
+its answers.
