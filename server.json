@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chenhunghan/fi-pollen-mcp-app",
+  "title": "Pollen in Finland (unofficial, self-hosted)",
+  "description": "Unofficial: pollen in Finland today, from Norkko's bulletin, and whether pine is out. You run it.",
+  "repository": {
+    "url": "https://github.com/chenhunghan/fi-pollen-mcp-app",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/chenhunghan/fi-pollen-mcp-app#readme",
+  "version": "0.1.0"
+}

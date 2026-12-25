@@ -102,3 +102,11 @@ test("the table from Turku has its source and licence where the licence of the p
   // The table is in what's built, too
   expect(pkg.files).toContain("NOTICE");
 });
+
+test("server.json is this program, in this version, and short enough for the registry", () => {
+  const server = JSON.parse(read("server.json"));
+  expect(server.name).toBe(`io.github.chenhunghan/${NAME}`);
+  expect(server.version).toBe(pkg.version);
+  expect(server.description.length).toBeLessThanOrEqual(100);
+  expect(JSON.parse(read("release-please-config.json")).packages["."]["extra-files"]).toEqual([{ type: "json", path: "server.json", jsonpath: "$.version" }]);
+});
