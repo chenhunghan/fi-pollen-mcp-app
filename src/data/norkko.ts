@@ -91,10 +91,13 @@ function sectionsIn(lines: string[]): { before: string[]; now?: string[]; next: 
   return { before: lines.slice(0, now), now: lines.slice(now + 1, end), next: lines.slice(end + 1) };
 }
 
+/** Of windows-1252, what 0x80 to 0x9f are. Node.js 22 leaves them as they are, and they'd be lost: "–" and the quotes */
+const HIGH = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
+
 /** Its own claim to be UTF-8 can become true one day. A wrong byte in it doesn't make it the other one, where "ä" would come as two letters */
 function textOf(body: Uint8Array): string {
   const text = new TextDecoder().decode(body);
-  return !text.includes("\uFFFD") || /[äö]/i.test(text) ? text : new TextDecoder("windows-1252").decode(body);
+  return !text.includes("\uFFFD") || /[äö]/i.test(text) ? text : new TextDecoder("windows-1252").decode(body).replace(/[\x80-\x9f]/g, (c) => HIGH[c.charCodeAt(0) - 0x80]!);
 }
 
 export function readFile(body: Uint8Array, today: Day): FromFile {

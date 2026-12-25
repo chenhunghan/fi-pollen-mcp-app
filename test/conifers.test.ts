@@ -499,7 +499,7 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
       expect(line(text, "Measured")).toBe(`Measured in Kumpula, Helsinki (4 km), pine family, grains/m³ a day: 29 May 85, 30 May 85, 31 May 85. Newer days couldn't be read. ${REASON}`);
       expect(hosts.asked.filter((a) => a.includes(HELSINKI))).toEqual([`monitor ${HELSINKI}`, `length ${HELSINKI}`, `archive ${HELSINKI}`]);
       // Two weeks of hours, the last ones
-      const { length } = /\[(\d+):1:(\d+)\]/.exec(decodeURIComponent(hosts.heard.at(-1)!.path))!.slice(1).reduce((a, b) => ({ length: Number(b) - a.length }), { length: 0 });
+      const { length } = hosts.heard.flatMap((h) => /\[(\d+):1:(\d+)\]/.exec(decodeURIComponent(h.path))?.slice(1) ?? []).reduce((a, b) => ({ length: Number(b) - a.length }), { length: 0 });
       expect(length).toBeGreaterThan(330);
     });
     test("each monitor has its own archive, which is asked again after 3 hours, and told with both reasons when it's old", async () => {

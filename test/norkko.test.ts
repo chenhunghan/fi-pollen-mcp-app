@@ -16,10 +16,10 @@ const NOT_NONE = "That isn't “no pollen”.";
 
 describe("the file", () => {
   test("is read in Latin-1, and in UTF-8 when it is that", () => {
-    const words = ["Keksittyä siitepölyä: äöå Ä – 5 °C"];
+    const words = ["Keksittyä siitepölyä: äöå Ä – 5 °C ”ž” 5 €"];
     const text = fileOf({ ...usual(), words });
     expect(readFile(Buffer.from(text, "utf8"), TODAY).words!.now).toEqual(words);
-    expect(readFile(Buffer.from(text.replace("–", "\x96"), "latin1"), TODAY).words!.now).toEqual(words);
+    expect(readFile(Buffer.from(text.replace("–", "\x96").replaceAll("”", "\x94").replace("ž", "\x9e").replace("€", "\x80"), "latin1"), TODAY).words!.now).toEqual(words);
   });
   test("has levels by place, now and in the days to come, with the meaning of its own legend", () => {
     const { map, words } = read({ now: { ...everywhere("KKK, L"), Oulu: "CC,HH" } });
