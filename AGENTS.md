@@ -62,4 +62,5 @@ On Cloudflare, `src/worker`:
 - Pages: one question, few words, English and Finnish, WCAG 2.2 AA.
 - A pressed button says that its answer is on its way (`BUSY_SCRIPT` in `src/worker/html.ts`, on every page with a form). Every form must work without the script.
 - Exact versions in package.json, the newest MCP SDK, few packages.
+- `server.json` is the entry in the official MCP registry. The job `registry` in the release workflow sends it at each release (GitHub's sign-in, no token). It leads only to the README, and an entry can't be erased.
 - Comments only for a why that isn't obvious. Conventional commits: release-please makes the releases from them.

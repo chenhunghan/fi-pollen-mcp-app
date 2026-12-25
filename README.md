@@ -49,7 +49,7 @@ Both do the same, and are free.
 
 You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a free [GitHub](https://github.com/signup) account. Cloudflare puts your own copy of this program on GitHub, and runs your server from it.
 
-Not known yet: whether all eight services that it asks answer a server on Cloudflare. If one doesn't, the answer says so, and what it has works on your own computer only.
+It has been tried on Cloudflare once, in December 2026, and worked. That's outside the pollen season, when not every service is asked. If one doesn't answer a server on Cloudflare, the answer says so, and what it has works on your own computer only.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/chenhunghan/fi-pollen-mcp-app)
 
