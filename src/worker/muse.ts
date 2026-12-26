@@ -23,9 +23,11 @@ Then give the user the sign-in link. They enter the PIN of their server on its o
 
 ## Use it
 
-Allow all the tools. They only read public data, and nothing can change.
+Ask the server for its tools: this file doesn't name them, because updates add and change them. Each tool's description and annotations say what it does and whether it only reads.
 
-\`pollen_now\` gives Norkko's newest bulletin, \`pollen_conifers\` all that's known of pine and spruce, \`pollen_usual_season\` when each plant usually flowers. Ask the user once where they live and which plants matter, and remember both: the server keeps neither. Norkko has news on Mondays, Wednesdays and Fridays, so asking more often than daily gives little.
+They only read public data, and nothing can change.
+
+Ask the user once where they live and which plants matter, and remember both: the server keeps neither. Norkko has news on Mondays, Wednesdays and Fridays, so asking more often than daily gives little.
 
 ## Be proactive
 
@@ -37,5 +39,5 @@ When the server asks to sign in again, tell the user once, and pause the routine
 
 ## Check
 
-Ask the user where they live, run \`pollen_now\` with that place, and tell them in a sentence or two how the pollen is. Then offer the routine: a look every morning from March to September.
+Ask the user where they live, look up the pollen there, and tell them in a sentence or two how the pollen is. Then offer the routine: a look every morning from March to September.
 `;

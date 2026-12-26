@@ -186,6 +186,9 @@ describe("the same as on a person's own computer", () => {
     // Its last step offers one
     expect(guide.slice(guide.indexOf("## Check"))).toContain("offer the routine");
     const { tools } = await (await here.assistant()).listTools();
+    // The server gives the list of tools: one in the guide misses what an update adds, and so does an allow-list
+    expect(tools.filter(({ name }) => guide.includes(name))).toEqual([]);
+    expect(guide).not.toMatch(/allow-?list|\ballow\s+(?:these|it|them|all|the)\b|allowed for good/i);
     for (const text of [mine, guide, JSON.stringify(tools)]) expect(text).not.toMatch(/only (?:when|if|after)[^.]*\bask|just asked|(?:not|never|don't)[^.]*\b(?:routine|schedule|summar)|on (?:its|your) own only/i);
     expect(mine.length).toBeLessThan(1_300);
   });
