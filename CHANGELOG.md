@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/chenhunghan/fi-pollen-mcp-app/compare/fi-pollen-mcp-app-v0.1.1...fi-pollen-mcp-app-v0.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **muse:** leave the list of tools to the server ([#4](https://github.com/chenhunghan/fi-pollen-mcp-app/issues/4)) ([c18ec46](https://github.com/chenhunghan/fi-pollen-mcp-app/commit/c18ec46a234e483a7ffd119de73e2a70ecfcd3ed))
+
 ## [0.1.1](https://github.com/chenhunghan/fi-pollen-mcp-app/compare/fi-pollen-mcp-app-v0.1.0...fi-pollen-mcp-app-v0.1.1) (2026-12-25)
 
 
