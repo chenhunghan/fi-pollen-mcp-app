@@ -57,8 +57,8 @@ export function whole(...all: Line[]): string {
 }
 /** Then a bulletin comes only now and then. By Turku's counts, nothing usually starts before March or ends after September */
 const isWinter = (today: Day): boolean => today.slice(5) >= "10-01" || today.slice(5) < "03-01";
-/** No level for any place, now or in the days to come, and no line that could be one */
-const isBare = ({ now, next, unread }: Codes): boolean => !unread.length && [now, next].every((levels) => Object.values(levels).every((all) => !all.length));
+/** No level for any of the places, which are all in it, now or in the days to come, and no line that could be one */
+const isBare = ({ now, next, unread }: Codes): boolean => !unread.length && PLACES.every(({ name }) => isEmpty(now, name) && isEmpty(next, name));
 /** When it isn't from a whole day */
 const sayPart = (hours: number | undefined, whole: number): string => (hours !== undefined && hours < whole ? ` (${hours} hours)` : "");
 /** A little isn't 0 */

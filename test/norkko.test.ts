@@ -305,6 +305,8 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
         expect(text).not.toContain("usual");
       }
       expect(await said("2027-02-25", 6, { nextDays: "Joensuu L" })).toMatch(/not today's situation\.\n/);
+      // One that's missing could have had a level
+      for (const change of [{ next: {} }, { next: { ...everywhere(""), Oulu: undefined } }, { now: { ...everywhere(""), Oulu: undefined } }]) expect(await said("2027-02-25", 6, change)).toMatch(/not today's situation\.\n/);
       // And when a newer one couldn't be looked for, it isn't known that this is usual
       expect(await said("2027-02-25", 6, {}, {}, 500)).toMatch(/ 6 days old: not today's situation\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\./);
       // Nor is it when its levels couldn't be read
