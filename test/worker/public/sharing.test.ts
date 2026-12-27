@@ -5,7 +5,7 @@ import { type Alone, Gate, HOUR } from "../../../src/data/gate.ts";
 import type { Send } from "../../../src/data/send.ts";
 import { KEPT, SOURCES } from "../../../src/public/own.ts";
 import { page } from "../../../src/public/pages.ts";
-import { askingFor, groupOf, SharedKept, turns, untilShare } from "../../../src/public/sharing.ts";
+import { asker, askingFor, groupOf, SharedKept, turns, untilShare } from "../../../src/public/sharing.ts";
 import { later, memory } from "../../support/setup.ts";
 
 const ONE = "192.0.2.1";
@@ -37,7 +37,7 @@ function sharing() {
       return sent;
     },
     /** One request to a source for this caller */
-    ask: (source: { id: string; name: string }, caller: string): Promise<unknown> => askingFor(caller, () => at.gate.ask({ ...source, host: source } as never, `https://source.example/${Math.random()}`, String as never)),
+    ask: (source: { id: string; name: string }, caller: string, network?: string): Promise<unknown> => askingFor(caller, () => at.gate.ask({ ...source, host: source } as never, `https://source.example/${Math.random()}`, String as never), network),
     /** How many this caller gets, and what it's told then */
     async all(source: { id: string; name: string }, caller: string): Promise<[number, string]> {
       for (let n = 0; ; n++) {
@@ -112,6 +112,15 @@ test.skipIf(SHARED.length < 2)("one source that's used up takes nothing from ano
   await at.ask(second, ONE);
   at.clock.at += 30 * MINUTE;
   expect(await at.all(first, ONE)).toEqual([1, expect.stringContaining("Ask again after 09:30.")]);
+});
+
+test("all of a caller's networks have one share, and only a project's private answers tell them apart", async () => {
+  const [source] = SHARED as [(typeof SHARED)[number]];
+  const at = sharing();
+  let got = 0;
+  for (let i = 0; i < source.most; i++) got += await at.ask(source, ONE, `network ${i % 2}`).then(() => 1, () => 0);
+  expect(got).toBe(Math.ceil(source.most / 2));
+  expect([askingFor(ONE, asker, "network 1"), askingFor(ONE, asker), asker()]).toEqual(["network 1", ONE, ""]);
 });
 
 test("a caller is told the first moment at which its share has room, also when that's because of the others", async () => {
@@ -218,12 +227,13 @@ describe("the queue for a source", () => {
     const settled = () => new Promise((r) => setTimeout(r));
     return {
       begun,
-      ask: (caller: string, name: string, source = "a") =>
+      ask: (caller: string, name: string, source = "a", network?: string) =>
         askingFor(caller, () =>
           alone(source, () => {
             begun.push(name);
             return new Promise<string>((done, failed) => ends.push((err) => (err ? failed(err) : done(name))));
           }),
+          network,
         ),
       async end(err?: Error) {
         ends.shift()!(err);
@@ -270,6 +280,13 @@ describe("the queue for a source", () => {
     expect(q.begun.slice(7)).toEqual(["2d", "more after 2a"]);
     await q.end();
     expect(q.begun.at(-1)).toBe("3a");
+  });
+
+  test("all of a caller's networks have one turn", async () => {
+    const q = queue();
+    const all = [q.ask("one", "1a"), q.ask("one", "1b", "a", "network 1"), q.ask("one", "1c", "a", "network 2"), q.ask("two", "2a")];
+    for (let i = 0; i < all.length; i++) await q.end();
+    expect(q.begun).toEqual(["1a", "2a", "1b", "1c"]);
   });
 
   test("a caller who's alone waits for nothing but its own questions, and nobody who's done is remembered", async () => {

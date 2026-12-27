@@ -16,11 +16,13 @@ import { SOURCES } from "./own.ts";
 const GROUPS = 64;
 export const groupOf = (caller: string): number => createHash("sha256").update(caller).digest()[0]! % GROUPS;
 
-const current = new AsyncLocalStorage<string>();
+const current = new AsyncLocalStorage<{ caller: string; network: string }>();
 /** Whatever `run` asks of a source is asked for this caller */
-export const askingFor = <T>(caller: string, run: () => T): T => current.run(caller, run);
-/** Who asks, as caller.ts says it. Only for the memory, never for the storage */
-export const caller = (): string => current.getStore() ?? "";
+export const askingFor = <T>(caller: string, run: () => T, network = caller): T => current.run({ caller, network }, run);
+/** Who asks, for the limits and the queue, as callerOf says it. Only for the memory, never for the storage */
+const caller = (): string => current.getStore()?.caller ?? "";
+/** Whose answers these are, as networkOf says it, for a project that keeps them only for whoever asked. Only for the memory too */
+export const asker = (): string => current.getStore()?.network ?? "";
 
 /**
  * So many milliseconds until one caller has room for a request again, and 0 when
