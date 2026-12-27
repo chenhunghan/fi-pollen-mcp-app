@@ -8,6 +8,7 @@ import { program } from "./support/setup.ts";
 
 const TODAY = "2027-05-14";
 const NOW = `${TODAY}T10:00:00+03:00`;
+const HOUR = 3_600_000;
 const usual = (): Bulletin => new FakeHosts(() => Date.parse(NOW)).bulletin;
 const read = (change: Partial<Bulletin>, today = TODAY, legend?: string): FromFile => readFile(Buffer.from(fileOf({ ...usual(), ...change }, legend), "latin1"), today);
 const HELSINKI = { place: "Helsinki" };
@@ -306,6 +307,11 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       expect(await said("2027-02-25", 6, { nextDays: "Joensuu L" })).toMatch(/not today's situation\.\n/);
       // And when a newer one couldn't be looked for, it isn't known that this is usual
       expect(await said("2027-02-25", 6, {}, {}, 500)).toMatch(/ 6 days old: not today's situation\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\./);
+      // Nor is it when its levels couldn't be read
+      const { answers, hosts } = await program("2027-02-25T12:00:00Z");
+      hosts.newer = { day: "2027-02-19", words: ["Keksitty."], forecast: [] };
+      hosts.instead = (h) => (h.host === FILE ? { status: 500 } : undefined);
+      expect(await answers.now({})).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\. NOT ALL: its levels by place couldn't be read\./);
       // By the table of what's usual, no season begins or ends then
       const days = Object.values(USUAL).flatMap(({ start, end }) => [start[0], end[2]]);
       expect(days.filter((d) => d < "03-01" || d >= "10-01")).toEqual([]);
@@ -513,6 +519,13 @@ describe("the model", () => {
     expect(await until(11)).toContain("birch ?, 6, 6, 6.");
     // Half a day of nothing isn't a day of nothing
     expect(await until(12, 0)).toContain("Fri–Mon: birch 0 (12 hours), 0, 0, 0. Under 1: alder, grass, mugwort and ragweed. It");
+  });
+  test("the hours stay with their own day when the first one is over", async () => {
+    const { answers, hosts, clock } = await program("2027-05-14T23:30:00+03:00");
+    hosts.modelled = (_, day, hour) => (day === TODAY && hour >= 12 ? null : 6);
+    expect(await answers.now(HELSINKI)).toContain("Fri–Mon: alder 6 (12 hours), 6, 6, 6.");
+    clock.at += HOUR;
+    expect(await answers.now(HELSINKI)).toContain("Sat–Mon: alder 6, 6, 6.");
   });
   test("what version 0.1.2 kept is told as it was", async () => {
     const { answers, kept, clock } = await program(NOW);

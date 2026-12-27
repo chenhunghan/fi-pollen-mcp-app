@@ -136,8 +136,9 @@ describe("a host that's in trouble", () => {
     };
     const both = ["length FI0038U", "archive FI0038U"];
     expect(await ask(2)).toEqual(both);
+    expect(await ask(19)).toEqual(both);
     // Its length was there each time, and that says nothing about its rows
-    expect(await ask(20)).toEqual(both);
+    expect(await ask(1)).toEqual([]);
     expect(await ask(20)).toEqual(both);
     hosts.instead = (h) => (h.host === EBAS ? { status: 500 } : undefined);
     expect(await ask(0)).toEqual(both);
@@ -163,9 +164,10 @@ describe("a host that's in trouble", () => {
     hosts.instead = (h) => (isIt(h) ? instead : undefined);
     const got = { now: 0, conifers: 0 };
     for (let i = 0; i < 100; i++) {
-      for (let half = 0; half < 10; half++, clock.at += MINUTE / 2) for (const tool of ["now", "conifers"] as const) await answers[tool]({ latitude: 61.5, longitude: 23.8 });
-      for (const tool of ["now", "conifers"] as const) {
-        // Another square each time, a few an hour
+      for (let half = 0; half < 10; half++, clock.at += MINUTE / 2) for (const tool of ["now", "conifers"] as const) {
+        await answers[tool]({ latitude: 61.5, longitude: 23.8 });
+        // At another moment each time, about another square, a few an hour
+        if (half !== (i * 7) % 10) continue;
         const text = await answers[tool]({ latitude: 60 + (i % 10) / 10, longitude: 24 + Math.floor(i / 10) / 10 });
         if (text.includes(tool === "now" ? "Model for the place you asked about, grains" : "Estimate from temperatures at the place you asked about: pine's peak")) got[tool]++;
       }
@@ -174,14 +176,28 @@ describe("a host that's in trouble", () => {
     expect(got.conifers).toBeGreaterThanOrEqual(least);
     expect(hosts.heard.filter((h) => isIt(h) && h.host === MODEL).length).toBeLessThanOrEqual(4 + 3 * 8);
   });
+  test("an error says nothing about the other monitors or places, and it does about Norkko and Sweden", async () => {
+    const { gate: g } = gate((url) => (url.endsWith("wrong") ? { status: 500 } : {}));
+    const others: string[] = [];
+    for (const host of Object.values(HOSTS)) {
+      const ask = (what: string) => g.ask(host, `https://${host.id}/${what}`, utf8).catch((err: Error) => err.message);
+      const why = `${host.name} answered with an error (500). It's asked again after 10:02.`;
+      expect(await ask("wrong")).toBe(why);
+      const other = await ask("other");
+      if (other === "ok") others.push(host.id);
+      else expect(other).toBe(why);
+    }
+    expect(others).toEqual([EBAS, MODEL, PAST, AHEAD]);
+  });
   test("a host that's silent to two different questions is left alone for longer, and to one question only that one is", async () => {
     let answer: Parameters<typeof gate>[0] = () => new NoAnswer();
     const { clock, ask, send } = gate((url) => answer(url));
     const after = (minutes: number, url: string) => ((clock.at += minutes * MINUTE), ask(url));
     expect(await after(0, "one")).toMatch(/It's asked again after 10:02\.$/);
     expect(await after(2, "one")).toMatch(/It's asked again after 10:22\.$/);
-    // The others wait for as long as it takes to see whether it's the host
+    // The others wait for as long as it takes to see whether it's the host, and this one hears its own time
     expect(await after(0, "two")).toMatch(/It's asked again after 10:04\.$/);
+    expect(await after(0, "one")).toMatch(/It's asked again after 10:22\.$/);
     expect(await after(2, "two")).toMatch(/It's asked again after 10:24\.$/);
     expect(await after(0, "one")).toMatch(/It's asked again after 10:24\.$/);
     expect(await after(10, "three")).toMatch(/It's asked again after 10:24\.$/);
@@ -193,6 +209,15 @@ describe("a host that's in trouble", () => {
     expect(await after(0, "four")).toMatch(/It's asked again after 10:26\.$/);
     expect(await after(2, "one")).toMatch(/It's asked again after 10:46\.$/);
     expect(await after(0, "five")).toMatch(/It's asked again after 10:46\.$/);
+  });
+  test("another question's failure counts once, and not each time that this one fails", async () => {
+    const { clock, ask } = gate(() => new NoAnswer());
+    const after = (minutes: number, url: string) => ((clock.at += minutes * MINUTE), ask(url));
+    await after(0, "two");
+    await after(2, "one");
+    expect(await after(0, "three")).toMatch(/It's asked again after 10:22\.$/);
+    await after(20, "one");
+    expect(await after(0, "three")).toMatch(/It's asked again after 10:24\.$/);
   });
   test("a question's own failures are forgotten when it's answered", async () => {
     let status = 404;
