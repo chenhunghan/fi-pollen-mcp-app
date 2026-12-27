@@ -204,7 +204,7 @@ export class Answers {
     const newer = unsure ? ` There may be a newer one. ${missing.join(" ")}` : "";
     if (!now && !next) return { text: `No Finnish word for pine or spruce was found in the text of Norkko's bulletin of ${from}. It often has none.${newer}`, spruce: false, cut: gone };
     const quotes = [now && own(now, MOST_WORDS[0]), next && `${sayForecast(words.nextDays, today)}: ${own(next, MOST_WORDS[1])}`].filter(Boolean).join(" ");
-    return { text: `Norkko, ${from}: ${quotes}${newer}`, spruce: !isOld && SPRUCE.test(`${now} ${next}`), cut: lines(gone, sayCut(now, next)) };
+    return { text: `Norkko, ${from}, only its paragraphs about conifers: ${quotes}${newer}`, spruce: !isOld && SPRUCE.test(`${now} ${next}`), cut: lines(gone, sayCut(now, next)) };
   }
 
   // What's usual

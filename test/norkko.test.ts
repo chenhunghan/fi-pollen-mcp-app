@@ -427,7 +427,7 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       const older = await broken("2027-05-12");
       expect(await older.now(HELSINKI)).toMatch(/^Norkko's bulletin of Friday 14 May 2027, today\. NOT ALL: its text couldn't be read, and the newest that could be is of 12 May\.\nHelsinki on 14 May: birch high/);
       expect(await older.now(HELSINKI)).toContain("Norkko's words of 12 May: “Männyn aika.”");
-      expect(await older.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read, and the newest that could be is of 12 May\.\nPine: [\s\S]+\nNorkko, 12 May: “Männyn aika\.”/);
+      expect(await older.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read, and the newest that could be is of 12 May\.\nPine: [\s\S]+\nNorkko, 12 May, only its paragraphs about conifers: “Männyn aika\.”/);
       const none = await broken();
       expect(await none.now(HELSINKI)).toMatch(/^Norkko's bulletin of Friday 14 May 2027, today\. NOT ALL: its text couldn't be read\. Norkko's homepage answered with an error \(503\)\./);
       expect(await none.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read\.\nPine: [\s\S]+\nNorkko's words couldn't be read\. Norkko's homepage answered with an error \(503\)/);
