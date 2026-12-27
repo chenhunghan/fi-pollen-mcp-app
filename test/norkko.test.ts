@@ -324,6 +324,11 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       text.hosts.bulletin = { ...text.hosts.bulletin, day: "2027-02-20" };
       text.hosts.instead = (h) => (h.host === FILE ? { body: fileOf(text.hosts.bulletin).replace(/\(END\)[^]*/, "") } : undefined);
       expect(await text.answers.now({})).toMatch(/^Norkko's newest bulletin is of Saturday 20 February 2027, 6 days old: not today's situation\. NOT ALL: its text couldn't be read, and the newest that could be is of 19 February\.\n/);
+      // … or is an older one, in the file too
+      text.hosts.newer = undefined;
+      text.hosts.instead = (h) => (h.host === FILE ? { body: fileOf(text.hosts.bulletin).replace(/(\(TEKSTIT\)[^]*?)20\.0?2\.2027/, "$112.2.2027") } : h.host === HOMEPAGE ? { body: homepageOf({ ...text.hosts.bulletin, day: "2027-02-12" }) } : undefined);
+      text.clock.at += 7 * HOUR;
+      expect(await text.answers.now({})).toMatch(/^Norkko's newest bulletin is of Saturday 20 February 2027, 6 days old: not today's situation\.\n[^]*Norkko's words of 12 February/);
       // By the table of what's usual, no season begins or ends then
       const days = Object.values(USUAL).flatMap(({ start, end }) => [start[0], end[2]]);
       expect(days.filter((d) => d < "03-01" || d >= "10-01")).toEqual([]);
