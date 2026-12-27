@@ -4,6 +4,7 @@
  * how to connect one, `/settings` the rest. Nothing is logged.
  */
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { misaddressed } from "./address.ts";
 import { authorize, declined } from "./authorize.ts";
 import { type Env, mine } from "./env.ts";
 import { grantOf, refreshTokenOf } from "./grants.ts";
@@ -37,7 +38,7 @@ const mcp: Handler = {
     // The object needs none of the assistant's other headers, least of all its token. The protocol adds Mcp- ones as it grows
     const headers = new Headers({ [GRANT]: grant });
     for (const [name, value] of request.headers) if (/^(accept|content-type|last-event-id|mcp-.+)$/.test(name)) headers.set(name, value);
-    const answer = await visit(env, (object, relay) => object.answer(new Request(request.url, { method: request.method, headers, body: request.body }), relay));
+    const answer = await visit(mine(env), (object, relay) => object.answer(new Request(request.url, { method: request.method, headers, body: request.body }), relay));
     if (answer.status !== 401) return answer;
     return Response.json({ error: "invalid_token", error_description: "This app was disconnected" }, { status: 401, headers: { "WWW-Authenticate": 'Bearer error="invalid_token"' } });
   },
@@ -85,20 +86,11 @@ function providerFor(origin: string): OAuthProvider<Env> {
   return provider;
 }
 
-/** `npm run dev`: the only place without HTTPS */
-const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
-/** The address goes into texts to copy */
-const PLAIN = /^[a-z0-9.-]+$|^\[::1\]$/;
-
 export default {
   async fetch(request, env, ctx) {
+    const wrong = misaddressed(request);
+    if (wrong) return wrong;
     const url = new URL(request.url);
-    // workers.dev answers without HTTPS too, and then anyone on the way could read the PIN
-    if (url.protocol === "http:" && !LOCAL.has(url.hostname)) {
-      url.protocol = "https:";
-      return Response.redirect(url.href, 308);
-    }
-    if (!PLAIN.test(url.hostname)) return new Response("Not found", { status: 404 });
     if (request.method === "POST" && url.pathname === "/register") {
       const refused = await tooManyApps(request, env);
       if (refused) return refused;

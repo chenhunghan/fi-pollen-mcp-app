@@ -4,7 +4,6 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Alone, Gate, HOSTS, utf8 } from "../../src/data/gate.ts";
 import { NoAnswer } from "../../src/data/send.ts";
-import type { Env } from "../../src/worker/env.ts";
 import { type Relay, relayed, through, visit } from "../../src/worker/relay.ts";
 import { FILE, HOMEPAGE } from "../emulator/hosts.ts";
 import { call } from "../support/computer.ts";
@@ -114,11 +113,9 @@ describe("on the built server", () => {
 });
 
 describe("the handler", () => {
-  const env = { POLLEN: { jurisdiction: () => env.POLLEN, idFromName: (name: string) => name, get: (name: string) => name } } as unknown as Env;
-
   test("stays until the object lets it go", async () => {
     waited.length = 0;
-    const relay = visit(env, (object, given) => (expect(object).toBe("owner"), given)) as Relay & Disposable;
+    const relay = visit("the object", (object, given) => (expect(object).toBe("the object"), given)) as Relay & Disposable;
     let over = false;
     void waited[0]!.then(() => (over = true));
     await new Promise((r) => setTimeout(r, 5));
@@ -130,7 +127,7 @@ describe("the handler", () => {
   test("asks for a packed answer, says when it's there without asking anything, and gives up in time", async () => {
     const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("ok"));
     vi.stubGlobal("fetch", fetched);
-    const relay = visit(env, (_, given) => given);
+    const relay = visit("the object", (_, given) => given);
     expect(await relay()).toBeUndefined();
     expect(fetched).not.toHaveBeenCalled();
     expect(await (await relay(PAGE, 1000))!.text()).toBe("ok");

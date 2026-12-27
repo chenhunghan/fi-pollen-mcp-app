@@ -6,7 +6,8 @@ import { type Env, mine, newKey } from "../../src/worker/env.ts";
 import { Keys, same } from "../../src/worker/keys.ts";
 import { Pollen } from "../../src/worker/object.ts";
 import { LIMITS, Vault } from "../../src/worker/vault.ts";
-import { network, ours } from "../../src/worker/view.ts";
+import { network } from "../../src/worker/address.ts";
+import { ours } from "../../src/worker/view.ts";
 import { later, memory } from "../support/setup.ts";
 
 vi.mock("cloudflare:workers", () => ({
