@@ -74,7 +74,7 @@ describe("the question that shows whether it works", () => {
       expect(await answered(now, autumn)).toBe(true);
       const { hosts, answers } = await program(now);
       autumn(hosts);
-      expect(await answers.now(check.arguments)).toMatch(/^Norkko's newest bulletin is of .*: not today's situation\. From October to February that's usual/);
+      expect(await answers.now(check.arguments)).toMatch(codes ? /^Norkko's newest bulletin is of .*: not today's situation\.\n/ : /^Norkko's newest bulletin is of .*: not today's situation\. From October to February that's usual\. That isn't “no pollen”/);
     }
     expect(FRESH_DAYS).toBeLessThan(30);
   });

@@ -283,12 +283,13 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       expect(await (await autumn(3)).answers.now({})).toContain("Forecast for 29–30 October, over now, after them:");
     });
     test("in winter that's usual, and it says so, but still never that there's no pollen", async () => {
-      const said = async (day: Day, days: number) => {
+      const said = async (day: Day, days: number, change: Partial<Bulletin> = {}, asked: object = {}, homepage = 200) => {
         const { answers, hosts } = await program(`${day}T12:00:00Z`);
-        hosts.bulletin = { ...hosts.bulletin, day: addDays(day, -days), now: everywhere(""), next: everywhere("") };
-        return answers.now({});
+        hosts.bulletin = { ...hosts.bulletin, day: addDays(day, -days), now: everywhere(""), next: everywhere(""), ...change };
+        hosts.instead = (h) => (h.host === HOMEPAGE && homepage !== 200 ? { status: homepage } : undefined);
+        return answers.now(asked);
       };
-      const USUALLY = "From October to February that's usual: it's outside the pollen season.";
+      const USUALLY = "From October to February that's usual. That isn't “no pollen”: hazel and alder can start early.";
       for (const day of ["2026-10-01", "2026-12-27", "2027-01-01", "2028-02-29"]) {
         const text = await said(day, 83);
         expect(text, day).toContain(`83 days old: not today's situation. ${USUALLY}\n`);
@@ -296,14 +297,23 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
         expect(await said(day, 4), day).not.toContain(USUALLY);
       }
       for (const day of ["2027-03-01", "2027-05-14", "2027-09-30"]) expect(await said(day, 20), day).toMatch(/20 days old: not today's situation\.\n/);
-      // By the table of what's usual, nothing is in the air then
+      // A level is a sign of pollen, also one for the days to come, or for another place
+      for (const codes of ["LL", "?"]) for (const part of ["now", "next"]) for (const asked of [{}, HELSINKI]) {
+        const text = await said("2027-02-25", 6, { [part]: { ...everywhere(""), Oulu: codes } }, asked);
+        expect(text).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\.\n/);
+        expect(text).not.toContain("usual");
+      }
+      expect(await said("2027-02-25", 6, { nextDays: "Joensuu L" })).toMatch(/not today's situation\.\n/);
+      // And when a newer one couldn't be looked for, it isn't known that this is usual
+      expect(await said("2027-02-25", 6, {}, {}, 500)).toMatch(/ 6 days old: not today's situation\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\./);
+      // By the table of what's usual, no season begins or ends then
       const days = Object.values(USUAL).flatMap(({ start, end }) => [start[0], end[2]]);
       expect(days.filter((d) => d < "03-01" || d >= "10-01")).toEqual([]);
     });
     test("5 days old isn't today's, and says so when the homepage has the same", async () => {
       const { answers, hosts } = await autumn(5);
       const text = await answers.now(HELSINKI);
-      expect(text).toMatch(/^Norkko's newest bulletin is of Monday 26 October 2026, 5 days old: not today's situation\. From October to February that's usual: it's outside the pollen season\.\nLast levels, not today's: Helsinki on 26 October: birch high/);
+      expect(text).toMatch(/^Norkko's newest bulletin is of Monday 26 October 2026, 5 days old: not today's situation\.\nLast levels, not today's: Helsinki on 26 October: birch high/);
       expect(hosts.asked).toContain("homepage");
       expect(await answers.now({})).toContain("\nLast levels, not today's: Levels on 26 October.");
     });
@@ -327,7 +337,7 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
     test("when the homepage can't be read, there may be a newer one", async () => {
       const { answers, hosts } = await autumn(9);
       hosts.instead = (h) => (h.host === HOMEPAGE ? { status: 500 } : undefined);
-      expect(await answers.now({})).toMatch(/^Norkko's newest bulletin that could be read is of Thursday 22 October 2026, 9 days old: not today's situation\. From October to February that's usual: it's outside the pollen season\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\. It's asked again after 10:02\.\n/);
+      expect(await answers.now({})).toMatch(/^Norkko's newest bulletin that could be read is of Thursday 22 October 2026, 9 days old: not today's situation\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\. It's asked again after 10:02\.\n/);
     });
     test("a day passes at midnight in Finland, also for what's kept", async () => {
       const { answers, hosts, clock } = await program("2027-05-14T23:30:00+03:00");
