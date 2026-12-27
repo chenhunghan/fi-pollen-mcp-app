@@ -319,7 +319,7 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
         hosts.instead = (h) => (h.host === FILE ? { body: Buffer.from(text, "latin1") } : undefined);
         return answers.conifers(asked);
       };
-      expect((await legend(everywhere("KK, MMM"))).split("\n").slice(1, 4)).toEqual(["Norkko's levels, only those of conifers:", "Helsinki on 2 June: “Mänty” high. Forecast for 3–5 June: no level given.", "Low: some allergic people may get symptoms. Moderate: many may. High: most do."]);
+      expect((await legend(everywhere("KK, MMM"))).split("\n").slice(1, 5)).toEqual(["Norkko's levels, only those of conifers:", "Helsinki on 2 June: “Mänty” high. Forecast for 3–5 June: no level given.", "“No level given” isn't “no pollen”.", "Low: some allergic people may get symptoms. Moderate: many may. High: most do."]);
       const all = await legend({ ...everywhere("KK"), Oulu: "M" }, {}, "Metsäkuusi");
       expect(all).toContain("\nNorkko's levels, only those of conifers:\nLevels on 2 June. Forecast for 3–5 June, after them:\n- Turku, Helsinki, Imatra, Kuopio, Vaasa, Rovaniemi, Utsjoki: no level given. Forecast: no level given.\n- Oulu: “Metsäkuusi” low. Forecast: no level given.\n“No level given” isn't “no pollen”.\n");
       expect(await legend({ ...everywhere("KK"), Oulu: "M" })).toContain("\nHelsinki on 2 June: no level given. That isn't “no pollen”.\n");

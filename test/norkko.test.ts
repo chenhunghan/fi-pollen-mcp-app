@@ -209,9 +209,9 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
     test("a level only in the forecast, or only now, is told with what's missing", async () => {
       const { answers, hosts } = await program(NOW);
       Object.assign(hosts.bulletin, { now: { ...everywhere("K"), Helsinki: "" }, next: { ...everywhere("K"), Turku: "", Oulu: undefined } });
-      expect(await answers.now(HELSINKI)).toContain("Helsinki on 14 May: no level given. Forecast for 15–17 May: birch low.");
-      expect(await answers.now({ place: "Turku" })).toContain("Turku on 14 May: birch low. Forecast for 15–17 May: no level given.");
-      expect(await answers.now({ place: "Oulu" })).toContain("Oulu on 14 May: birch low. Forecast for 15–17 May: not in this forecast.");
+      expect(await answers.now(HELSINKI)).toContain("Helsinki on 14 May: no level given. Forecast for 15–17 May: birch low.\n“No level given” isn't “no pollen”.\nLow: ");
+      expect(await answers.now({ place: "Turku" })).toContain("Turku on 14 May: birch low. Forecast for 15–17 May: no level given.\n“No level given” isn't “no pollen”.\nLow: ");
+      expect(await answers.now({ place: "Oulu" })).toContain("Oulu on 14 May: birch low. Forecast for 15–17 May: not in this forecast.\nLow: ");
     });
     test("codes and lines that nobody understands are told, and not as a level", async () => {
       const { answers, hosts } = await program(NOW);

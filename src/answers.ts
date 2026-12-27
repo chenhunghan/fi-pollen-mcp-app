@@ -28,6 +28,7 @@ const SWEDEN_KM = 400;
 const MOST_WORDS = [2_600, 1_800] as const;
 
 const ISNT_NONE = "That isn't “no pollen”.";
+const NO_LEVEL = "“No level given” isn't “no pollen”.";
 const NORKKO = "Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/)";
 const LEVELS = ["low", "moderate", "high"] as const;
 const PLANTS: Record<string, string> = { Leppä: "alder", Pähkinäpensas: "hazel", Koivu: "birch", Heinät: "grass", Pujo: "mugwort", Tuoksukki: "ragweed" };
@@ -135,6 +136,7 @@ export class Answers {
     if (isEmpty(now, place) && isEmpty(next, place)) return [`${place} on ${sayDay(day, today)}: no level given. ${ISNT_NONE}`, sayUnread(unread)];
     return [
       `${lastLevels(day, today)}${place} on ${sayDay(day, today)}: ${sayLevels(now[place], "bulletin")}. ${sayForecast(nextDays, today)}: ${sayLevels(next[place], "forecast")}.`,
+      (isEmpty(now, place) || isEmpty(next, place)) && NO_LEVEL,
       sayUnread(unread),
       sayMeaning([now[place], next[place]]),
     ];
@@ -150,7 +152,7 @@ export class Answers {
     return [
       `${lastLevels(day, today)}Levels on ${sayDay(day, today)}. ${sayForecast(nextDays, today)}, after them:`,
       ...[...groups].map(([said, places]) => `- ${places.join(", ")}: ${said}`),
-      none && `“No level given” isn't “no pollen”.`,
+      none && NO_LEVEL,
       sayUnread(unread),
       sayMeaning([...Object.values(now), ...Object.values(next)]),
     ];
