@@ -160,8 +160,11 @@ export class Gate {
         return read;
       });
     } catch (err) {
-      if (!had || !(err instanceof Tell)) throw err;
-      return { ...had, old: err.message, ...(this.forAll && { dayOnly: true }) };
+      if (!(err instanceof Tell)) throw err;
+      // Not `had`: during a long wait it can have run out, or another question has read it anew
+      const last = kept();
+      if (!last) throw err;
+      return isFresh(last) ? last : { ...last, old: err.message, ...(this.forAll && { dayOnly: true }) };
     }
   }
 

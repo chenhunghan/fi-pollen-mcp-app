@@ -390,6 +390,25 @@ describe("what's kept", () => {
     clock.at += 1;
     await expect(r()).rejects.toThrow("It's away.");
   });
+  test("one that ran out, or that another question replaced, during a long wait isn't told as the old one", async () => {
+    let during = (): void => undefined;
+    const { read: r, clock, gate: g } = reads(() => (during(), "x"));
+    const start = clock.at;
+    await r();
+    during = () => {
+      clock.at += 45_000;
+      throw new Tell("It's away.");
+    };
+    clock.at += 14 * DAY - 45_001;
+    expect(await r()).toEqual({ at: start, value: "x", old: "It's away." });
+    clock.at = start + 14 * DAY - 1;
+    await expect(r()).rejects.toThrow("It's away.");
+    during = () => undefined;
+    await r();
+    clock.at += HOUR;
+    vi.spyOn(g as unknown as { alone: Alone }, "alone").mockImplementationOnce(async (_, run) => (await run(), Promise.reject(new Tell("It took too long."))));
+    expect(await r()).toEqual({ at: clock.at, value: "x" });
+  });
   test("a mistake of this program isn't hidden behind an old one", async () => {
     let fails = false;
     const { read: r, clock } = reads(() => {
