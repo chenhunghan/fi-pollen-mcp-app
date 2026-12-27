@@ -173,9 +173,9 @@ describe("on the built server", () => {
     // What a real client gives to whoever asked
     for (const client of [auto, legacy]) await expect(client.callTool({ name: tool, arguments: args })).rejects.toThrow(/Try again in 1 minute\./);
     for (const mode of ["auto", "legacy"] as const) await expect(at.assistant(ONE, { versionNegotiation: { mode } })).rejects.toThrow(/Try again in 1 minute\./);
+    expect(at.hosts.heard).toHaveLength(asked);
     await works(other);
     await works(await at.assistant("203.0.113.9"));
-    expect(at.hosts.heard).toHaveLength(asked);
   });
 
   test("many addresses of one IPv6 connection are one", async () => {
@@ -282,7 +282,8 @@ describe("on the built server", () => {
 
 test("a request writes nothing to the storage, however many there are", async () => {
   const at = await publicServer({ tells: true });
-  await works(await at.assistant(ONE));
+  // A project may keep an answer only for whoever asked
+  for (const from of [ONE, OTHER]) await works(await at.assistant(from));
   expect((await at.told()).written).toBeGreaterThan(0);
   for (const from of [ONE, OTHER]) {
     await works(await at.assistant(from));
@@ -339,8 +340,8 @@ test("an assistant that hangs up holds up nobody, and what it asked for isn't as
   left.socket!.resetAndDestroy();
   // Long enough for the server to notice
   await new Promise((r) => setTimeout(r, 300));
-  const other = works(await at.assistant(OTHER));
+  const again = works(await at.assistant(ONE));
   go();
-  await other;
+  await again;
   expect(new Set(at.hosts.heard.map((h) => h.host + h.path)).size).toBe(at.hosts.heard.length);
 });

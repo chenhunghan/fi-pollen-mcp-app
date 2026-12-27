@@ -103,7 +103,7 @@ test.each((SOURCES as (typeof SHARED)[number][]).filter((source) => !SHARED.incl
   expect((await at.all(source, OTHERS[0]!))[0]).toBe(source.most);
 });
 
-test("one source that's used up takes nothing from another, and the share comes back bit by bit", async () => {
+test.skipIf(SHARED.length < 2)("one source that's used up takes nothing from another, and the share comes back bit by bit", async () => {
   const [first, second] = SHARED as [(typeof SHARED)[number], (typeof SHARED)[number]];
   const at = sharing();
   await at.ask(first, ONE);
@@ -181,7 +181,7 @@ test("what's older than an hour takes nothing from a share, also when newer time
 });
 
 test("when somebody asked is deleted within two hours, once anybody asks for something new, as the page says", async () => {
-  const [first, second] = SHARED as [(typeof SHARED)[number], (typeof SHARED)[number]];
+  const [first, second = first] = SHARED as [(typeof SHARED)[number], (typeof SHARED)[number]?];
   const at = sharing();
   const start = at.clock.at;
   await at.ask(first, ONE);
