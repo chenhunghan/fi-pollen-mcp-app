@@ -61,7 +61,7 @@
       },
       {
         "q": "Miksi talvella ei ole siitepölyennustetta?",
-        "a": "Norkon tiedotteet seuraavat siitepölykautta. Loka–helmikuussa uusin tiedote voi olla kuukausia vanha, ja silloin vastaus kertoo sen. Se ei tarkoita, ettei siitepölyä ole: leutona talvena pähkinäpensas ja leppä voivat aloittaa aikaisin."
+        "a": "Norkon tiedotteet seuraavat siitepölykautta. Loka–helmikuussa uusin tiedote voi olla kuukausia vanha, ja silloin vastaus kertoo sen. Se ei tarkoita, ettei siitepölyä ole: leutona talvena pähkinäpensas ja leppä voivat alkaa kukkia aikaisin."
       }
     ]
   },
@@ -70,7 +70,7 @@
     {
       "name": "Norkko, Turun yliopiston siitepölytiedotus",
       "url": "https://norkko.fi/",
-      "covers": { "en": "Its bulletin: levels and a forecast for 8 places, and the text", "fi": "Siitepölytiedote: tilanne ja ennuste 8 paikkakunnalta sekä teksti" },
+      "covers": { "en": "Its bulletin: levels and a forecast for 8 places, and the text", "fi": "Siitepölytiedote: tilanne ja ennuste 8 paikkakunnalla sekä teksti" },
       "licence": { "en": "Norkko states no licence. It gives the bulletin free of charge to whoever names the source, and it's passed on unchanged", "fi": "Norkko ei ilmoita lisenssiä. Tiedotteen saa käyttöön maksutta, kun lähde mainitaan, ja se välitetään muuttamattomana" }
     },
     {
@@ -82,14 +82,14 @@
     {
       "name": "Naturhistoriska riksmuseet, Pollenrapporten",
       "url": "https://pollenrapporten.se/",
-      "covers": { "en": "Pine and spruce pollen, counted in Stockholm, Umeå, Piteå and Kiruna, for places in Finland within 400 km of them", "fi": "Männyn ja kuusen siitepölyn määrät Tukholmassa, Uumajassa, Piitimessä ja Kiirunassa, enintään 400 kilometrin päässä niistä oleville paikoille Suomessa" },
+      "covers": { "en": "Pine and spruce pollen, counted in Stockholm, Umeå, Piteå and Kiruna, for places in Finland within 400 km of them", "fi": "Männyn ja kuusen siitepölyn määrät, jotka on laskettu Tukholmassa, Uumajassa, Piitimessä ja Kiirunassa. Ne kerrotaan Suomen paikoille, jotka ovat enintään 400 kilometrin päässä jostakin näistä" },
       "licence": { "en": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)", "fi": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.fi)" }
     },
     {
       "name": "Open-Meteo",
       "url": "https://open-meteo.com/",
       "covers": { "en": "The European CAMS model's pollen numbers for the next days, and the temperatures for the estimate of pine and spruce", "fi": "Eurooppalaisen CAMS-mallin siitepölylukemat lähipäiville sekä lämpötilat, joista männyn ja kuusen arvio lasketaan" },
-      "licence": { "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Its free service is for non-commercial use only", "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi). Palvelun maksuton käyttö on sallittu vain ei-kaupallisesti" }
+      "licence": { "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Its free service is for non-commercial use only", "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi). Maksutonta palvelua saa käyttää vain ei-kaupallisesti" }
     },
     {
       "name": "Turun yliopisto, Turun siitepölydata 1974–2013",
@@ -99,8 +99,8 @@
     }
   ],
   "limits": {
-    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Open-Meteo is asked only so often, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. The bulletin is there for everyone. It's read again after 3 hours, and so are the monitors, the model after 6, and the rest after 12.",
-    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt. Open-Meteosta haetaan tietoja vain rajallisesti, joten vilkkaana hetkenä mallin luvut ja arvio voivat puuttua paikasta, josta kukaan ei ole vielä kysynyt. Tiedote on aina kaikkien saatavilla. Se ja männyn mittaukset haetaan uudelleen 3 tunnin, malli 6 tunnin ja muut 12 tunnin kuluttua."
+    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Open-Meteo is asked only so often, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. The bulletin is the same for everyone. It's read again after 3 hours, and so are the monitors, the model after 6, and the rest after 12.",
+    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä enintään 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt käyttämättä. Open-Meteosta haetaan tietoja vain rajallisesti, joten ruuhka-aikana mallin luvut ja arvio voivat puuttua paikasta, josta kukaan ei ole vielä kysynyt. Tiedote on kaikille sama. Se ja männyn mittaukset haetaan uudelleen 3 tunnin, malli 6 tunnin ja muut 12 tunnin kuluttua."
   },
   "cannot": {
     "en": [

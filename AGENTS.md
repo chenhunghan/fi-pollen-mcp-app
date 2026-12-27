@@ -48,11 +48,12 @@ For everybody, `src/public`: a second Worker, without a sign-in and with the sam
 
 - It's a Worker, a class and an object of its own (`wrangler.public.jsonc`, with how to deploy it), and never a setting of a person's own server: one mistake would open that. `test/worker/public/apart.test.ts` keeps them apart. The domain and the list that it's in stay out of this repository.
 - `public.json` (and `public.schema.json`) says what it is, in English and Finnish. The page, the server card and whoever lists the server take their texts from there.
-- `own.ts` has all that's only this project's: the limits' numbers, the sources, and what the page says about what's kept. The other files, and their tests but `pollen.test.ts`, name no source, tool or town, so that another project can take them unchanged. Keep it so.
+- `own.ts` has all that's only this project's: the limits' numbers, how long a place's readings are kept, the sources, and what the page says about what's kept. The other files, and their tests but `pollen.test.ts`, name no source, tool or town, so that another project can take them unchanged. Keep it so.
 - `index.ts` refuses what isn't JSON, and a list of several questions, before the object hears of it. One question can't come near the 50 requests that Cloudflare allows for a request: 11 at most (`test/gate.test.ts`).
 - `limits.ts`: requests of a minute from one address, and of an hour from all, only in memory. One address gets half of what the others have left of the hour (`untilShare`). `sharing.ts`: the same share of a source's hour, but only of Open-Meteo's. The other sources are `alike`: what they say is the same for everybody, and all of it fits into an hour. A share is in the storage, because Cloudflare ends an idle object after some seconds, but by one of 64 groups. Never write an address to the storage, also not hashed, nor a row for a request: the free plan counts them.
+- Anyone can try all places and see which ones somebody asked about, because an answer that's kept costs no share. So what's read for a place is kept for two days only, and an old one is told with its day and never its time (`dayOnly` in `gate.ts`). A new source with another answer for each place needs the same.
 - `caller.ts` alone decides who's counted: an address, or the first 48 bits of an IPv6 one.
-- What `noted` in `pages.ts`, `KEPT` in `own.ts` and `SECURITY.md` say about who's remembered, and for how long, must stay exactly true.
+- What `noted` in `pages.ts`, `KEPT` in `own.ts` and `SECURITY.md` say about who's remembered, what's kept, and for how long, must stay exactly true. `noted` is only for what's true of every public server.
 - How much a busy day asks of the sources: `docs/sources.md`.
 
 ## Adding a source

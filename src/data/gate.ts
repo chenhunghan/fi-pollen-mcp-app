@@ -73,6 +73,16 @@ export interface Read<T> {
   value: T;
   /** Why it isn't newer, when it should be */
   old?: string;
+  /** In a server for everybody, its time could show when somebody asked for it */
+  dayOnly?: boolean;
+}
+
+/** What's otherwise in a server for everybody, by the hosts' ids */
+export interface ForAll {
+  /** Requests an hour, in place of the host's `most` */
+  most: Record<string, number>;
+  /** … and in place of LASTS, where what's kept shows what somebody asked about */
+  lasts: Record<string, number>;
 }
 
 /** A reader's word for an answer in the usual form that doesn't have what was asked for */
@@ -85,8 +95,7 @@ export class Gate {
   private kept: Kept;
   private send: Send;
   private alone: Alone;
-  /** Requests an hour, by a host's id, where a server for everybody has another number than HOSTS */
-  most: Record<string, number> = {};
+  forAll?: ForAll;
 
   constructor(kept: Kept, send: Send, alone: Alone) {
     this.kept = kept;
@@ -145,18 +154,18 @@ export class Gate {
         const meanwhile = kept();
         if (meanwhile && isFresh(meanwhile)) return meanwhile;
         const read = { at: this.now(), value: await load() };
-        this.write(name, read);
+        this.write(name, read, this.forAll?.lasts[host.id]);
         return read;
       });
     } catch (err) {
       if (!had || !(err instanceof Tell)) throw err;
-      return { ...had, old: err.message };
+      return { ...had, old: err.message, ...(this.forAll && { dayOnly: true }) };
     }
   }
 
-  private write(name: string, value: unknown): void {
+  private write(name: string, value: unknown, ms = LASTS): void {
     try {
-      this.kept.put(name, value, LASTS);
+      this.kept.put(name, value, ms);
     } catch {
       // No room in the storage. The answer is here all the same, and is only asked for again next time
     }
@@ -186,7 +195,7 @@ export class Gate {
     const away = this.away([host.id, question.id]);
     if (away) throw away;
     if (this.taken() >= PATIENCE) throw this.late(host);
-    const most = this.most[host.id] ?? host.most;
+    const most = this.forAll?.most[host.id] ?? host.most;
     const limit = { what: `asked ${host.id}`, most, ms: HOUR };
     const allowed = this.kept.allow(limit);
     if (!allowed.ok) throw new Tell(`${host.name} has been asked ${most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);

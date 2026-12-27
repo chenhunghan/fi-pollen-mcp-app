@@ -4,7 +4,7 @@
  * every project that has them.
  */
 import { Answers } from "../answers.ts";
-import { type Gate, type Host, HOSTS } from "../data/gate.ts";
+import { type ForAll, type Gate, type Host, HOSTS, HOUR } from "../data/gate.ts";
 import { createServer } from "../server.ts";
 
 /**
@@ -17,23 +17,28 @@ import { createServer } from "../server.ts";
  */
 export const MOST = { inMinute: 200, fromAll: 1_000 };
 
-/** Requests an hour for everybody together: Open-Meteo has another answer for each place. All day long that's 2,880, of 10,000 that are free (docs/sources.md) */
-const FOR_ALL: Record<string, number> = { [HOSTS.model.id]: 60, [HOSTS.past.id]: 30, [HOSTS.ahead.id]: 30 };
+/** Two days. Whoever tries all places finds those that somebody asked about, so it isn't kept for longer than it's useful */
+const LASTS = 48 * HOUR;
+const FOR_ALL: ForAll = {
+  // Open-Meteo has another answer for each place. All day long these are 2,880, of 10,000 that are free (docs/sources.md)
+  most: { [HOSTS.model.id]: 60, [HOSTS.past.id]: 30, [HOSTS.ahead.id]: 30 },
+  lasts: { [HOSTS.model.id]: LASTS, [HOSTS.past.id]: LASTS, [HOSTS.ahead.id]: LASTS },
+};
 /** All of their answers fit into an hour's requests, and the first who asks brings them for everybody. A share would only leave some of them unread */
 const ALIKE: Host[] = [HOSTS.file, HOSTS.homepage, HOSTS.monitors, HOSTS.archive, HOSTS.sweden];
 
 /** The services that have a limit, by their ids in the storage. Of one that isn't `alike`, each caller gets a share */
-export const SOURCES: { id: string; name: string; most: number; alike?: boolean }[] = Object.values(HOSTS).map((host: Host) => ({ ...host, most: FOR_ALL[host.id] ?? host.most, alike: ALIKE.includes(host) }));
+export const SOURCES: { id: string; name: string; most: number; alike?: boolean }[] = Object.values(HOSTS).map((host: Host) => ({ ...host, most: FOR_ALL.most[host.id] ?? host.most, alike: ALIKE.includes(host) }));
 
-/** What the page says about what's kept, beside what's true of every public server */
+/** What the page says about what's kept, right after what's true of every public server */
 export const KEPT = {
-  en: "When you ask about a place, only the area of about 5 by 11 kilometres that it's in is looked up and kept. It's deleted two weeks after it was last looked up, or later if nobody asks for anything new.",
-  fi: "Kun kysyt jostakin paikasta, tietoja haetaan ja säilytetään vain noin 5 × 11 kilometrin alueen tarkkuudella. Alue poistetaan kahden viikon kuluttua viimeisestä hausta tai myöhemmin, jos kukaan ei kysy mitään uutta.",
+  en: "What the sources answer is kept for a while for whoever asks next. So the times can show which of the 64 groups something was looked up for, but not for whom. When you ask about a place, only the area of about 5 by 11 kilometres that it's in is looked up and kept, and it's deleted two days after it was last looked up, or later if nobody asks for anything new. Others can find out that somebody asked about an area lately, but never who. Whoever runs this server can see which areas were asked about.",
+  fi: "Lähteiden vastaukset säilytetään jonkin aikaa seuraavaa kysyjää varten. Ajoista voi siis päätellä, mitä ryhmää varten jotakin haettiin, mutta ei sitä, kuka kysyi. Kun kysyt jostakin paikasta, tietoja haetaan ja säilytetään vain noin 5 × 11 kilometrin alueen tarkkuudella. Alueen tiedot poistetaan kahden päivän kuluttua viimeisestä hausta tai myöhemmin, jos kukaan ei kysy mitään uutta. Muut voivat saada selville, että joku on hiljattain kysynyt jostakin alueesta, mutta eivät koskaan sitä, kuka kysyi. Palvelimen ylläpitäjä näkee, mistä alueista on kysytty.",
 };
 
 /** Makes a server for each request, with the same tools as a person's own */
 export function serverOver(gate: Gate): () => ReturnType<typeof createServer> {
-  gate.most = FOR_ALL;
+  gate.forAll = FOR_ALL;
   const answers = new Answers(gate);
   return () => createServer(answers);
 }

@@ -238,7 +238,7 @@ const sayUnread = (unread: string[]): string | false => unread.length > 0 && `Al
 const sayMeaning = (all: (Level[] | undefined)[]): string | false => all.some((levels) => levels?.some((l) => l.level)) && "Low: some allergic people may get symptoms. Moderate: many may. High: most do.";
 
 /** "Read on 14 May at 10:00", and why there's nothing newer */
-const sayOld = ({ at, old }: Read<unknown>, today: Day): string => (old ? ` Read on ${sayDay(dateOf(at), today)} at ${clock(at)}. ${old}` : "");
+const sayOld = ({ at, old, dayOnly }: Read<unknown>, today: Day): string => (old ? ` Read on ${sayDay(dateOf(at), today)}${dayOnly ? "" : ` at ${clock(at)}`}. ${old}` : "");
 
 // Calculated
 

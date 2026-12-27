@@ -100,7 +100,7 @@ The code also has a public server, which anyone can use without a PIN. Your own 
 
 - There's nothing to sign in to and nothing to set.
 - Everybody shares its limits, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. Norkko's bulletin, the monitors and Sweden's counts are the same for everyone, so they're there for everyone.
-- What it keeps isn't encrypted. It doesn't keep who asks: [SECURITY.md](SECURITY.md#the-public-server).
+- What it keeps isn't encrypted. It doesn't keep who asks, but others can find out that somebody asked about an area lately: [SECURITY.md](SECURITY.md#the-public-server).
 
 How to run one is in [wrangler.public.jsonc](wrangler.public.jsonc). Open-Meteo is free for non-commercial use only, so such a server can't have subscriptions or advertisements.
 

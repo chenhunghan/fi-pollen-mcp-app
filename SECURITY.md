@@ -40,7 +40,7 @@ It only reads, and only when an assistant asks, which can be in a routine. One r
 | How often a host was asked, and until when it's left alone | A day |
 | On Cloudflare: wrong PINs and new connections, with the internet address they came from, and which assistants you disconnected | A day, and 61 days for the last |
 
-What has ended isn't used any more. It's deleted when something new is written, so on a server that nobody asks anything it stays longer.
+What has ended isn't used any more. It's deleted when something new is written, so on a server that nobody asks anything it stays longer. On Cloudflare, whoever can sign in to that account can still restore what was deleted for up to 30 days. That's Cloudflare's own backup, and this program can't shorten it.
 
 ## On your own computer
 
@@ -65,7 +65,8 @@ The program has no address of its own: only the assistant that started it can ta
 The code also has a second server, for everybody and without a sign-in (`src/public`). It's no part of your own copy, and no setting opens yours. What's different there:
 
 - **Anybody can ask it.** It has no PIN and no key, it knows nobody, and it gives everyone the same answers.
-- **What it keeps isn't encrypted.** It's in a Durable Object inside the EU, as in the table above. What was read for a place, one of Norkko's 8 or any other, is under the rounded coordinates, an area of about 5 by 11 km. So whoever runs the server can see that somebody asked about that area, and when it was last looked up, but not who. Others can sometimes guess the same for the last hours, because an answer that's there already comes sooner.
+- **What it keeps isn't encrypted.** It's in a Durable Object inside the EU, as in the table above, but what was read for a place only for two days. That's one of Norkko's 8 places or any other, under its rounded coordinates, an area of about 5 by 11 km. So whoever runs the server can see which areas somebody asked about, and when each was last looked up, but not who asked.
+- **Others can find out that somebody asked about an area lately, but never who.** Whoever has used up its own share of Open-Meteo's requests still gets what's there already. Finland has about 6,000 such areas, and one address can try them all in half a day. An answer from an older reading says on which day it was read, and not at what time.
 - **It doesn't write down who asks.** To count requests it has internet addresses in memory only, for up to an hour. One address gets 200 requests a minute. All together get 1,000 an hour, and one address at most half of what the others have left of them. IPv6 addresses that begin with the same 48 bits count as one.
 - **It writes down when one of 64 groups of addresses made it ask Open-Meteo,** so that one caller gets at most half of what the others have left of an hour's requests. That counts for an hour, and is deleted within two, or later if nobody asks for anything new. Together with the time of a reading it shows which group that area was looked up for, and not who. For the other sources nothing is written down, because their answers are the same for everybody.
 - **It asks Open-Meteo more often than your own does:** at most 60 times an hour for the model, and 30 each for the past and the coming temperatures. The other sources' limits are the same.

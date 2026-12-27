@@ -1,8 +1,9 @@
 /** What's only this project's in its public server: the same tools and answers as a person's own, and what one caller with many places leaves for the others. */
+import { readFileSync } from "node:fs";
 import type { Client } from "@modelcontextprotocol/client";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import about from "../../../public.json" with { type: "json" };
-import { Gate, HOSTS, PATIENCE } from "../../../src/data/gate.ts";
+import { Gate, HOSTS, HOUR, PATIENCE } from "../../../src/data/gate.ts";
 import { KEPT, serverOver, SOURCES } from "../../../src/public/own.ts";
 import { askingFor, groupOf, SharedKept, turns } from "../../../src/public/sharing.ts";
 import { AHEAD, EBAS, FILE, HOMEPAGE, MODEL, PAST, SWEDEN, THREDDS } from "../../emulator/hosts.ts";
@@ -24,7 +25,7 @@ const parts = (takes: (host: string) => number | undefined = () => 0) => {
     serverOver(gate);
     return gate;
   });
-  return { ...at, ask: (caller: string, name: string, args: object) => askingFor(caller, () => at.ask(name, args)), heard: (host: string) => at.hosts.heard.filter((h) => h.host === host).length };
+  return { ...at, ask: (caller: string, name: string, args: object) => askingFor(caller, () => at.ask(name, args)), heard: (host: string) => at.hosts.heard.filter((h) => h.host === host).length, written: () => database.all("SELECT name FROM kept").map(({ name }) => String(name)) };
 };
 /** Each in another of the 64 groups */
 const CALLERS = Array.from({ length: 250 }, (_, i) => `198.51.100.${i}`).filter((a, i, all) => all.findIndex((b) => groupOf(b) === groupOf(a)) === i);
@@ -71,6 +72,22 @@ test("one caller with many places leaves a part of the model for the others, als
   expect(at.hosts.heard.filter((h) => h.host === FILE)).toHaveLength(1);
 });
 
+test("the texts say the numbers that hold", () => {
+  const gate = { forAll: undefined } as unknown as Gate;
+  serverOver(gate);
+  const { most, lasts } = gate.forAll!;
+  const security = readFileSync("SECURITY.md", "utf8");
+  expect(security).toContain(`at most ${most[MODEL]} times an hour for the model, and ${most[PAST]} each for the past and the coming temperatures.`);
+  expect(most[AHEAD]).toBe(most[PAST]);
+  // Two, in words
+  expect(lasts).toEqual(Object.fromEntries([MODEL, PAST, AHEAD].map((id) => [id, 2 * 24 * HOUR])));
+  for (const [text, said] of [[KEPT.en, "it's deleted two days after it was last looked up"], [KEPT.fi, "Alueen tiedot poistetaan kahden päivän kuluttua viimeisestä hausta"], [security, "but what was read for a place only for two days"]] as const) expect(text).toContain(said);
+  expect([about.limits.en, about.limits.fi]).toEqual([
+    expect.stringMatching(/The bulletin is the same for everyone\. It's read again after 3 hours, and so are the monitors, the model after 6, and the rest after 12\.$/),
+    expect.stringMatching(/Se ja männyn mittaukset haetaan uudelleen 3 tunnin, malli 6 tunnin ja muut 12 tunnin kuluttua\.$/),
+  ]);
+});
+
 describe("the sources' hours", () => {
   test("what's alike for everybody fits into one, so the first who asks has all of it, and so has everyone else", async () => {
     const { ask, all, heard } = parts();
@@ -80,6 +97,18 @@ describe("the sources' hours", () => {
     // Two readings of each, as when it's read again within the hour, would still fit
     expect(Object.fromEntries([FILE, HOMEPAGE, EBAS, THREDDS, SWEDEN].map((host) => [host, heard(host)]))).toEqual({ [FILE]: 1, [HOMEPAGE]: 0, [EBAS]: 3, [THREDDS]: 0, [SWEDEN]: 8 });
     for (const { id, alike } of SOURCES) expect([id, alike]).toEqual([id, ![MODEL, PAST, AHEAD].includes(id)]);
+  });
+
+  test("nothing is written down of who made it ask these, and of Open-Meteo it is, as SECURITY.md says", async () => {
+    const { ask, all, written } = parts();
+    for (const name of ["now", "conifers"]) await all([ask(CALLERS[0]!, name, {})]);
+    expect(written()).toContain(`times asked ${FILE}`);
+    expect(written().filter((row) => / by /.test(row))).toEqual([]);
+    for (const name of ["now", "conifers"]) await all([ask(CALLERS[0]!, name, { place: "Vaasa" })]);
+    expect(written().filter((row) => / by /.test(row)).sort()).toEqual([MODEL, PAST, AHEAD].map((id) => `times asked ${id} by ${groupOf(CALLERS[0]!)}`).sort());
+    const security = readFileSync("SECURITY.md", "utf8");
+    expect(security).toContain("made it ask Open-Meteo,**");
+    expect(security).toContain("For the other sources nothing is written down");
   });
 
   test("Open-Meteo is asked for more places than by one person, and at most 2,880 times a day, whoever asks", async () => {
@@ -111,6 +140,28 @@ describe("when many ask at once", () => {
   });
 });
 
+// Finland has about 6,000 squares, and whoever has used up its share gets only those that somebody asked about
+test("what's kept of a place is told with its day only, and for two days at most", async () => {
+  const { ask, all, hosts } = parts();
+  const [one, other] = CALLERS as [string, string];
+  const say = async (caller: string, tool: string, args: object) => (await all([ask(caller, tool, args)]))[0]!.text;
+  const wait = (hours: number) => vi.advanceTimersByTimeAsync(hours * HOUR);
+  for (const tool of ["now", "conifers"]) await say(one, tool, spot(3));
+  await wait(47);
+  hosts.usual = () => ({ status: 500 });
+  const model = await say(other, "now", spot(3));
+  expect(model).toContain("Norkko comes first. Read on 2 June. Open-Meteo's pollen model answered with an error (500).");
+  const conifers = await say(other, "conifers", spot(3));
+  expect(conifers).toContain(" It says nothing about how much. Read on 2 June. Open-Meteo's weather archive answered with an error (500).");
+  for (const text of [model, conifers]) expect(text).not.toContain("10:00");
+  await wait(1);
+  expect(await say(other, "now", spot(3))).toContain("Model for the place you asked about: not known. ");
+  expect(await say(other, "conifers", spot(3))).toContain("Estimate from temperatures at the place you asked about: none. ");
+  // What's the same for everybody stays for longer
+  expect(await say(other, "now", spot(3))).toContain("Norkko's bulletin of Wednesday 2 June 2027, 2 days old.");
+  expect(await say(other, "conifers", spot(3))).toMatch(/\nCounted in .+ Pine: 640 on 29 May\. Newer ones couldn't be read\./);
+});
+
 test("what's kept shows the area, as the page says, but never the place that was asked about", async () => {
   const at = await publicServer();
   await call(await at.assistant("192.0.2.1"), "now", { latitude: 62.2437, longitude: 25.7561 });
@@ -123,4 +174,5 @@ test("what's kept shows the area, as the page says, but never the place that was
   const east = [59.8, 70].map((latitude) => Math.round(11.12 * Math.cos((latitude * Math.PI) / 180)));
   expect(east).toEqual([6, 4]);
   expect([KEPT.en, KEPT.fi]).toEqual([expect.stringContaining("about 5 by 11 kilometres"), expect.stringContaining("noin 5 × 11 kilometrin")]);
+  expect(readFileSync("SECURITY.md", "utf8")).toContain("an area of about 5 by 11 km. So whoever runs the server can see which areas somebody asked about");
 });
