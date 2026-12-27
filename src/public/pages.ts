@@ -72,7 +72,7 @@ const WORDS = {
     limits: "Rajoitukset",
     privacy: "Yksityisyys",
     noted:
-      "Tämä palvelin ei pidä lokia eikä kirjoita muistiin, kuka kysyy. Pyyntöjen laskemista varten se muistaa IP-osoitteet enintään tunnin, vain keskusmuistissa. Jotta hakuja riittää kaikille, se merkitsee muistiin, milloin jokin 64 osoiteryhmästä on aiheuttanut haun lähteestä. Merkintä on voimassa tunnin, ja se poistetaan kahden tunnin kuluessa tai myöhemmin, jos kukaan ei kysy mitään uutta. Palvelimen ylläpitäjä voi vielä 30 päivän ajan palauttaa poistetut tiedot Cloudflaren omasta varmuuskopiosta. Lähteet näkevät, mitä haetaan, mutta eivät sitä, kuka kysyy. Avustajasi tekijä näkee kysymyksesi ja vastaukset.",
+      "Tämä palvelin ei pidä lokia eikä kirjoita muistiin, kuka kysyy. Pyyntöjen laskemista varten se muistaa IP-osoitteet enintään tunnin, vain keskusmuistissa. Jotta hakuja riittää kaikille, se merkitsee muistiin, milloin jokin 64 osoiteryhmästä on aiheuttanut haun lähteestä. Merkintä on voimassa tunnin, ja se poistetaan kahden tunnin kuluessa tai myöhemmin, jos kukaan ei kysy mitään uutta. Palvelimen ylläpitäjä voi palauttaa poistetut tiedot Cloudflaren omasta varmuuskopiosta vielä enintään 30 päivän ajan. Lähteet näkevät, mitä haetaan, mutta eivät sitä, kuka kysyy. Avustajasi tekijä näkee kysymyksesi ja vastaukset.",
     runs: "Kuka tätä palvelinta ylläpitää, ja mitkä ovat oikeutesi",
     rights: "/fi/privacy",
     own: "Oma kopio",

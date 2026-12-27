@@ -139,7 +139,7 @@ const said = (language: "en" | "fi"): string[] => [
   about.about[language],
   ...about.examples[language],
   ...places.map((place) => place.fi),
-  { en: "What's deleted can still be restored for up to 30 days by whoever runs this server, from Cloudflare's own backup.", fi: "Palvelimen ylläpitäjä voi vielä 30 päivän ajan palauttaa poistetut tiedot Cloudflaren omasta varmuuskopiosta." }[language],
+  { en: "What's deleted can still be restored for up to 30 days by whoever runs this server, from Cloudflare's own backup.", fi: "Palvelimen ylläpitäjä voi palauttaa poistetut tiedot Cloudflaren omasta varmuuskopiosta vielä enintään 30 päivän ajan." }[language],
   ...about.sources.flatMap((source) => [source.name, source.covers[language], source.licence[language].replace(/ \(.*/, "")]),
   about.limits[language],
   ...about.cannot[language],
