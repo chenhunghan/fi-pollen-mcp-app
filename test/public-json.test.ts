@@ -37,6 +37,8 @@ test("knows nothing of where it's listed, and says what each source allows", () 
     expect(said, name).toBeDefined();
     expect(known).toContain(said!.slice(0, -2));
   }
+  // With coordinates any place in Finland is near one of the 8
+  expect(about.places).toEqual([]);
   expect([about.about.en, about.about.fi]).toEqual([expect.stringContaining(`for ${PLACES.length} places`), expect.stringContaining(`joka kattaa ${PLACES.length} paikkakuntaa`)]);
 });
 
