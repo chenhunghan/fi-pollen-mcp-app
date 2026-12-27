@@ -24,7 +24,7 @@ An MCP server that says how much pollen there is in Finland. It runs on the pers
 
 Shared by both versions:
 
-- `src/data/gate.ts`: the only way to a source: its hosts and limits, pauses after a failure, what's kept and for how long. Silence, 5xx, 403 and 429 rest the whole host. A 4xx or an unknown form rests that question only, and so does a 5xx of the monitors' page. A 403 or 429 counts as soon as it begins, whatever its page does. One question at a time asks a host, in the order they came, and one that has waited 40 seconds doesn't ask any more and says so. `send.ts` sends.
+- `src/data/gate.ts`: the only way to a source: its hosts and limits, pauses after a failure, what's kept and for how long. A 403 or 429 rests the whole host. Any other failure rests that question, for 2 minutes, and for 20 after another one within an hour: one monitor that's away would otherwise use up the others' requests. Silence and 5xx rest the whole host too, for 2 minutes, and for 20 only when another question failed within the hour: one place that always fails would otherwise close it for everybody. A 5xx of a host that's `apart` is about that question only, until another question gets one too before any answer: then each rests the host for 2 minutes, and never for 20, or one Swedish station's two counts would close the others for good. Several requests for one thing rest together (`of`). A 403 or 429 counts as soon as it begins, whatever its page does. One question at a time asks a host, in the order they came. After 25 seconds a question asks for nothing more and says so (`PATIENCE`), and after 45 it no longer waits for its turn either: assistants give up after about a minute. `send.ts` sends.
 - `src/data/norkko.ts`: the file and the homepage. `monitors.ts`: pine. `sweden.ts`: its counts. `openmeteo.ts`: the model and the temperatures. A reader that can't use an answer throws, and never returns less. What was seen of each: `docs/sources.md`.
 - `src/warmth.ts`: the estimate for pine and spruce. `src/usual.ts`: Turku's table, made by `scripts/usual.mjs`; never change it by hand.
 - `src/places.ts`: Norkko's 8 places, distances, and what an assistant may ask. `src/when.ts`: days and times in Finland. `src/text.ts`: others' texts made safe.
@@ -42,6 +42,19 @@ On Cloudflare, `src/worker`:
 - `wrangler.jsonc`: people's copies get resource ids written into it. Never rename a binding, the class or the objects "owner" and "keyring", and only add migrations.
 - `docs/update-fi-pollen-mcp-app.yml` is the update workflow for people's copies, which don't get `.github/`. The one in `.github/workflows` is the same file. A copy's workflow can't update itself, so its logic is in `scripts/merge-wrangler.mjs`.
 - No script named `build`: Cloudflare would run it before each deploy.
+- `durable.ts` and `address.ts`: the little that both Workers need.
+
+For everybody, `src/public`: a second Worker, without a sign-in and with the same tools. Nobody's own copy has or needs it.
+
+- It's a Worker, a class and an object of its own (`wrangler.public.jsonc`, with how to deploy it), and never a setting of a person's own server: one mistake would open that. `test/worker/public/apart.test.ts` keeps them apart. The domain and the list that it's in stay out of this repository.
+- `public.json` (and `public.schema.json`) says what it is, in English and Finnish. The page, the server card and whoever lists the server take their texts from there.
+- `own.ts` has all that's only this project's: the limits' numbers, how long a place's readings are kept, the sources, and what the page says about what's kept. The other files, and their tests but `pollen.test.ts`, name no source, tool or town, so that another project can take them unchanged. Keep it so.
+- `index.ts` refuses what isn't JSON, and a list of several questions, before the object hears of it. One question can't come near the 50 requests that Cloudflare allows for a request: 11 at most (`test/gate.test.ts`).
+- `limits.ts`: requests of a minute from one address, and of an hour from all, only in memory. One address gets half of what the others have left of the hour (`untilShare`). `sharing.ts`: the same share of a source's hour, but only of Open-Meteo's. The other sources are `alike`: what they say is the same for everybody, and all of it fits into an hour. A share is in the storage, because Cloudflare ends an idle object after some seconds, but by one of 64 groups. Never write an address to the storage, also not hashed, nor a row for a request: the free plan counts them.
+- Anyone can try all places and see which ones somebody asked about, because an answer that's kept costs no share. So what's read for a place is kept for two days only, and an old one is told with its day and never its time (`dayOnly` in `gate.ts`). A new source with another answer for each place needs the same.
+- `caller.ts` alone decides who's counted: an address, or the first 48 bits of an IPv6 one. Its `networkOf`, and `asker()` in `sharing.ts`, are for a project that keeps answers only for whoever asked, by the first 64 bits. Nothing here uses them: these answers are everybody's.
+- What `noted` in `pages.ts`, `KEPT` in `own.ts` and `SECURITY.md` say about who's remembered, what's kept, and for how long, must stay exactly true. `noted` is only for what's true of every public server.
+- How much a busy day asks of the sources: `docs/sources.md`.
 
 ## Adding a source
 
@@ -49,10 +62,11 @@ On Cloudflare, `src/worker`:
 2. Imitate it in `test/emulator`, with invented values in the form that was seen, and write the test first.
 3. Its host in `HOSTS` in `gate.ts`, with a limit, so that a reset waits for it too. Ask through `gate.ask`, whose reader throws at what it can't use, and keep through `gate.read`.
 4. A line of its own in the answer, with its day, its kind and its source.
+5. In the public server, `alike` in `own.ts` when its answers are the same for everybody and all of them fit into an hour, or else a limit for everybody together. And a line in `sources` in `public.json`, with its licence.
 
 ## Work
 
-- `npm run check`, `npm run lint`, `npm test`, `npm run build:local`, `npm run build:check` (the Worker's bundle and its size). `npx playwright install chromium` once.
+- `npm run check`, `npm run lint`, `npm test`, `npm run build:local`, `npm run build:check` (both Workers' bundles and their size). `npx playwright install chromium` once.
 - `PAGES_OUT=file` saves the pages that the tests see.
 - Three tools. Whatever a tool says must be the same in both versions: `test/worker/assistants.test.ts` asks both.
 - Answers are short: `pollen_now` about 700 characters and Norkko's text, `pollen_conifers` about 1,000 and its paragraphs, never over 6,000: `whole()` in `answers.ts` cuts the longest lines, whatever a source sends, and each tool that reads a source goes through it. What's missing comes first.
@@ -63,4 +77,4 @@ On Cloudflare, `src/worker`:
 - A pressed button says that its answer is on its way (`BUSY_SCRIPT` in `src/worker/html.ts`, on every page with a form). Every form must work without the script.
 - Exact versions in package.json, the newest MCP SDK, few packages.
 - `server.json` is the entry in the official MCP registry. The job `registry` in the release workflow sends it at each release (GitHub's sign-in, no token). It leads only to the README, and an entry can't be erased.
-- Comments only for a why that isn't obvious. Conventional commits: release-please makes the releases from them.
+- Comments only for a why that isn't obvious. Conventional commits: release-please makes the releases from them. A change to only the public server is `fix(public)` or `feat(public)`, so that it's released and whoever runs one can deploy it. People's own copies then get an update that changes nothing for them. `chore`, `refactor`, `test` and `docs` make no release.

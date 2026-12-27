@@ -36,7 +36,7 @@ export function nearest<T extends Point>(all: T[], to: Point): { one: T; km: num
   return first!;
 }
 
-/** What leaves this server, and what's kept: about 10 km, which is as fine as the model is */
+/** What leaves this server, and what's kept: about 5 by 11 km, which is as fine as the model is */
 export const rounded = ({ latitude, longitude }: Point): Point => ({ latitude: Math.round(latitude * 10) / 10, longitude: Math.round(longitude * 10) / 10 });
 
 /** Where somebody asks about: always near one of the 8 */

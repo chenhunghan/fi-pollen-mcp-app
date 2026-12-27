@@ -14,6 +14,8 @@ const LEAST_HOURS = 12;
 export interface Model {
   days: Day[];
   means: Record<Modelled, (number | null)[]>;
+  /** How many hours of each day are known. Version 0.1.2 didn't keep it */
+  hours?: Record<Modelled, number[]>;
 }
 const values = z.array(z.number().nullable());
 
@@ -23,15 +25,14 @@ export function readModel(text: string): Model {
   const dayOf = hourly.time.map((t) => t.slice(0, 10));
   const days = [...new Set(dayOf)];
   if (!days.every(isDay)) throw new Error("another form");
-  const meansOf = (plant: Modelled) => {
+  const knownOf = (plant: Modelled) => {
     const all = hourly[`${plant}_pollen`]!;
     if (all.length !== dayOf.length) throw new Error("another form");
-    return days.map((day) => {
-      const known = all.filter((v, i): v is number => dayOf[i] === day && v !== null);
-      return known.length < LEAST_HOURS ? null : known.reduce((a, b) => a + b) / known.length;
-    });
+    return days.map((day) => all.filter((v, i): v is number => dayOf[i] === day && v !== null));
   };
-  return { days, means: Object.fromEntries(MODELLED.map((p) => [p, meansOf(p)])) as Model["means"] };
+  const mean = (known: number[]) => (known.length < LEAST_HOURS ? null : known.reduce((a, b) => a + b) / known.length);
+  const each = <T>(of: (known: number[]) => T) => Object.fromEntries(MODELLED.map((p) => [p, knownOf(p).map(of)])) as Record<Modelled, T[]>;
+  return { days, means: each(mean), hours: each((known) => known.length) };
 }
 
 export type Temperatures = [day: Day, mean: number | null][];

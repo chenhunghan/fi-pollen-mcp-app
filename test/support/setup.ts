@@ -1,11 +1,13 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach } from "vitest";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { afterEach, vi } from "vitest";
 import { Answers } from "../../src/answers.ts";
 import { Gate, queues } from "../../src/data/gate.ts";
-import { send } from "../../src/data/send.ts";
+import { NoAnswer, send, type Send } from "../../src/data/send.ts";
 import { openKept } from "../../src/local/files.ts";
+import { createServer } from "../../src/server.ts";
 import { FakeHosts } from "../emulator/hosts.ts";
 
 const undo: (() => unknown)[] = [];
@@ -41,6 +43,51 @@ export async function program(now: string) {
   });
   const gate = new Gate(kept, send, queues());
   return { clock, hosts, kept, database, gate, answers: new Answers(gate) };
+}
+
+/**
+ * The tools as an assistant asks them, over imitated hosts that take their time, with
+ * a clock that runs as fast as it can. `takes` says how long a host needs: undefined
+ * when it never answers.
+ */
+export function timed(now: string, takes: (host: string) => number | undefined, over = (send: Send) => new Gate(memory(Date.now).kept, send, queues())) {
+  vi.useFakeTimers({ now: Date.parse(now) });
+  later(() => vi.useRealTimers());
+  const hosts = new FakeHosts();
+  const answers = new Answers(
+    over((url, { ms }) => {
+      const { host, pathname, search } = new URL(url);
+      const heard = { method: "GET", host, path: pathname + search, headers: {} };
+      hosts.heard.push(heard);
+      const needs = takes(host) ?? Infinity;
+      return new Promise((done, failed) => {
+        setTimeout(() => {
+          if (needs > ms) return failed(new NoAnswer());
+          const { status = 200, headers = {}, body = "" } = hosts.usual(heard);
+          done({ status, headers, body: typeof body === "string" ? new TextEncoder().encode(body) : body });
+        }, Math.min(needs, ms));
+      });
+    }),
+  );
+  const handler = createMcpHandler(() => createServer(answers));
+  return {
+    hosts,
+    /** What's said, and after how many seconds */
+    async ask(name: string, args: object): Promise<{ text: string; after: number }> {
+      const start = Date.now();
+      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: `pollen_${name}`, arguments: args } });
+      const res = await handler.fetch(new Request("https://some.example.com/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body }));
+      const { result } = JSON.parse((await res.text()).replace(/^[^{]*/, "")) as { result: { content: { text: string }[] } };
+      return { text: result.content[0]!.text, after: (Date.now() - start) / 1000 };
+    },
+    /** Runs the clock on until all of these are done */
+    async all<T>(asked: Promise<T>[]): Promise<T[]> {
+      let done = false;
+      const all = Promise.all(asked).finally(() => (done = true));
+      while (!done) await vi.advanceTimersByTimeAsync(500);
+      return all;
+    },
+  };
 }
 
 /** Everything on the disk, as text */

@@ -58,10 +58,10 @@ export async function locked<T>(file: string, run: () => Promise<T>, waitMs = 60
   }
 }
 
-/** In turn within this process first, so that only another one is ever waited for at the lock. */
+/** In turn within this process first, so that only another one is ever waited for at the lock. One whose question has ended tries it once, and doesn't hold up the next. */
 export function aloneIn(folder: string, waitMs = PATIENCE): Alone {
   const inTurn = queues();
-  return (host, run) => inTurn(host, () => locked(join(folder, lockOf(host)), run, waitMs));
+  return (host, run, left = () => waitMs) => inTurn(host, () => locked(join(folder, lockOf(host)), run, Math.min(waitMs, left())));
 }
 
 class Damaged extends Tell {}

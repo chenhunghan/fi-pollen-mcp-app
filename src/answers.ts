@@ -13,7 +13,7 @@ import { Tell } from "./tell.ts";
 import { and, cut, MOST_CHARACTERS, own } from "./text.ts";
 import { type Dates, type Plant, UNKNOWN, USUAL } from "./usual.ts";
 import { isSeason, NORTHMOST, type Peak, peaks } from "./warmth.ts";
-import { addDays, clock, dateOf, type Day, type Days, daysBetween, eachDay, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "./when.ts";
+import { addDays, clock, dateOf, type Day, type Days, daysBetween, eachDay, hoursIn, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "./when.ts";
 
 /** A day's mean of pine, in grains/m³. Outside the season none of 1,869 station days reached 30, and four reached 10 */
 const CLEAR = 30;
@@ -28,6 +28,7 @@ const SWEDEN_KM = 400;
 const MOST_WORDS = [2_600, 1_800] as const;
 
 const ISNT_NONE = "That isn't “no pollen”.";
+const NO_LEVEL = "“No level given” isn't “no pollen”.";
 const NORKKO = "Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/)";
 const LEVELS = ["low", "moderate", "high"] as const;
 const PLANTS: Record<string, string> = { Leppä: "alder", Pähkinäpensas: "hazel", Koivu: "birch", Heinät: "grass", Pujo: "mugwort", Tuoksukki: "ragweed" };
@@ -54,6 +55,12 @@ export function whole(...all: Line[]): string {
     said[longest] = short.lastIndexOf("“") > short.lastIndexOf("”") ? `${short}”` : short;
   }
 }
+/** Then a bulletin comes only now and then. By Turku's counts, nothing usually starts before March or ends after September */
+const isWinter = (today: Day): boolean => today.slice(5) >= "10-01" || today.slice(5) < "03-01";
+/** No level for any of the places, which are all in it, now or in the days to come, and no line that could be one */
+const isBare = ({ now, next, unread }: Codes): boolean => !unread.length && PLACES.every(({ name }) => isEmpty(now, name) && isEmpty(next, name));
+/** When it isn't from a whole day */
+const sayPart = (hours: number | undefined, whole: number): string => (hours !== undefined && hours < whole ? ` (${hours} hours)` : "");
 /** A little isn't 0 */
 const amount = (n: number): string => (n > 0 && n < 0.5 ? "under 1" : String(Math.round(n)));
 
@@ -119,8 +126,9 @@ export class Answers {
   private about({ words, map, missing, unsure, noText }: Bulletin, day: Day, today: Day): string {
     const isOld = daysBetween(day, today) > FRESH_DAYS;
     const why = missing.join(" ");
+    const isUsual = isWinter(today) && !unsure && map !== undefined && isBare(map);
     return [
-      isOld ? `Norkko's newest bulletin${unsure ? " that could be read" : ""} is of ${sayLongDay(day)}, ${sayAge(day, today)}: not today's situation.` : `Norkko's bulletin of ${sayLongDay(day)}, ${sayAge(day, today)}.`,
+      isOld ? `Norkko's newest bulletin${unsure ? " that could be read" : ""} is of ${sayLongDay(day)}, ${sayAge(day, today)}: not today's situation.${isUsual ? ` From October to February that's usual. ${ISNT_NONE.slice(0, -1)}: hazel and alder can start early.` : ""}` : `Norkko's bulletin of ${sayLongDay(day)}, ${sayAge(day, today)}.`,
       noText && sayNoText("its text", words, today),
       !map ? `NOT ALL: its levels by place couldn't be read. ${ISNT_NONE} ${why}` : unsure ? `${day < today ? "There may be a newer one. " : ""}${why}` : map.day < day && missing.length > 0 && `Its levels by place couldn't be read. ${why}`,
     ].filter(Boolean).join(" ");
@@ -130,6 +138,7 @@ export class Answers {
     if (isEmpty(now, place) && isEmpty(next, place)) return [`${place} on ${sayDay(day, today)}: no level given. ${ISNT_NONE}`, sayUnread(unread)];
     return [
       `${lastLevels(day, today)}${place} on ${sayDay(day, today)}: ${sayLevels(now[place], "bulletin")}. ${sayForecast(nextDays, today)}: ${sayLevels(next[place], "forecast")}.`,
+      (isEmpty(now, place) || isEmpty(next, place)) && NO_LEVEL,
       sayUnread(unread),
       sayMeaning([now[place], next[place]]),
     ];
@@ -145,7 +154,7 @@ export class Answers {
     return [
       `${lastLevels(day, today)}Levels on ${sayDay(day, today)}. ${sayForecast(nextDays, today)}, after them:`,
       ...[...groups].map(([said, places]) => `- ${places.join(", ")}: ${said}`),
-      none && `“No level given” isn't “no pollen”.`,
+      none && NO_LEVEL,
       sayUnread(unread),
       sayMeaning([...Object.values(now), ...Object.values(next)]),
     ];
@@ -199,7 +208,7 @@ export class Answers {
     const newer = unsure ? ` There may be a newer one. ${missing.join(" ")}` : "";
     if (!now && !next) return { text: `No Finnish word for pine or spruce was found in the text of Norkko's bulletin of ${from}. It often has none.${newer}`, spruce: false, cut: gone };
     const quotes = [now && own(now, MOST_WORDS[0]), next && `${sayForecast(words.nextDays, today)}: ${own(next, MOST_WORDS[1])}`].filter(Boolean).join(" ");
-    return { text: `Norkko, ${from}: ${quotes}${newer}`, spruce: !isOld && SPRUCE.test(`${now} ${next}`), cut: lines(gone, sayCut(now, next)) };
+    return { text: `Norkko, ${from}, only its paragraphs about conifers: ${quotes}${newer}`, spruce: !isOld && SPRUCE.test(`${now} ${next}`), cut: lines(gone, sayCut(now, next)) };
   }
 
   // What's usual
@@ -229,27 +238,30 @@ const sayUnread = (unread: string[]): string | false => unread.length > 0 && `Al
 const sayMeaning = (all: (Level[] | undefined)[]): string | false => all.some((levels) => levels?.some((l) => l.level)) && "Low: some allergic people may get symptoms. Moderate: many may. High: most do.";
 
 /** "Read on 14 May at 10:00", and why there's nothing newer */
-const sayOld = ({ at, old }: Read<unknown>, today: Day): string => (old ? ` Read on ${sayDay(dateOf(at), today)} at ${clock(at)}. ${old}` : "");
+const sayOld = ({ at, old, dayOnly }: Read<unknown>, today: Day): string => (old ? ` Read on ${sayDay(dateOf(at), today)}${dayOnly ? "" : ` at ${clock(at)}`}. ${old}` : "");
 
 // Calculated
 
 function sayModel(model: Tried<Model>, { place, km }: Where, today: Day): string {
   const name = `Model for ${km === undefined ? place.name : "the place you asked about"}`;
   if ("why" in model) return `${name}: not known. ${model.why}`;
-  const { days, means } = model.value;
+  const { days, means, hours } = model.value;
   const from = days.findIndex((d) => d >= today);
   if (from < 0) return `${name}: not known for today.${sayOld(model, today)}`;
   const span = [...new Set([days[from]!, days.at(-1)!])].map(weekday).join("–");
-  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from) }));
-  const shown = all.filter(({ some }) => some.some((n) => n !== null && n >= 1));
+  // It isn't known whether the model tells the 25th hour of the day when the clocks go back
+  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from), parts: means[plant].map((n, i) => (n === null ? "" : sayPart(hours?.[plant][i], Math.min(24, hoursIn(days[i]!))))).slice(from) }));
+  const shown = all.filter(({ some, parts }) => some.some((n, i) => n !== null && (n >= 1 || parts[i])));
+  const partly = [...new Set(shown.flatMap(({ parts }) => parts.filter(Boolean)))].map((part) => `“${part.trim()}”`);
   const rest = all.filter((a) => !shown.includes(a));
   const [low, unknown] = [rest.filter(({ some }) => !some.includes(null)), rest.filter(({ some }) => some.includes(null))].map((some) => and(some.map((s) => s.plant)));
   return [
     `${name}, grains/m³ a day, ${span}:`,
-    ...shown.map(({ plant, some }) => `${plant} ${some.map((n) => (n === null ? "?" : amount(n))).join(", ")}.`),
+    ...shown.map(({ plant, some, parts }) => `${plant} ${some.map((n, i) => (n === null ? "?" : `${amount(n)}${parts[i]}`)).join(", ")}.`),
     low && `Under 1: ${low}.`,
     unknown && `Not known on every day: ${unknown}.`,
     shown.some(({ some }) => some.includes(null)) && "“?” is not known.",
+    partly.length > 0 && `${and(partly)}: the rest of that day is not known.`,
     "It can be far off: Norkko comes first.",
   ].filter(Boolean).join(" ") + sayOld(model, today);
 }
@@ -315,8 +327,7 @@ function sayMeasured({ one, km, read }: Measured, today: Day): string {
   const from = [addDays(newest.day, -2), ...("day" in status ? [status.day] : [])].sort()[0]!;
   const days = eachDay({ from, to: newest.day }).map((day) => {
     const found = read.value.find((d) => d.day === day);
-    // A day when the clocks change has 23 hours
-    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${found.hours < 23 ? ` (${found.hours} hours)` : ""}` : "not known"}`;
+    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${sayPart(found.hours, hoursIn(day))}` : "not known"}`;
   });
   return `Measured in ${name}, pine family, grains/m³ a day: ${days.join(", ")}.${why}`;
 }

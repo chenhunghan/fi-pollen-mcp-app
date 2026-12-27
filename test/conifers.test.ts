@@ -163,7 +163,7 @@ describe("pollen_conifers", () => {
     expect(await answers.conifers(HOME)).toBe(`Pine: in the air. Spruce: no fresh measurement in Finland.
 Measured in Kumpula, Helsinki (4 km), pine family, grains/m³ a day: 30 May 12, 31 May 85, 1 June 310.
 30 or more is a clear sign of pine.
-Norkko, 2 June: “Männyn siitepölyä on mallissa ilmassa.”
+Norkko, 2 June, only its paragraphs about conifers: “Männyn siitepölyä on mallissa ilmassa.”
 Counted in Stockholm, Sweden (395 km, across the sea), grains/m³ a day. Pine: 640 on 29 May. Spruce: no counts published in the last 14 days.
 Estimate from temperatures in Helsinki: pine's peak was near 13 April, spruce's was near 28 March, usually within 5 days. It says nothing about how much.
 Usual in Turku in 1974–2013: pine from 29 May to 23 June, highest about 5 June; spruce from 18 May to 17 June, highest about 25 May. Some years 10 days earlier or later, and later further north.
@@ -256,6 +256,12 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
     hosts.pine[HELSINKI] = (at) => (dateOf(at) === "2027-05-31" ? undefined : dateOf(at) === "2027-06-01" && new Date(at).getUTCHours() < 6 ? Number.NaN : 40);
     expect(line(await answers.conifers(HOME), "Measured")).toContain("30 May 40, 31 May not known, 1 June 40 (18 hours).");
   });
+  test("one missing hour is said, also on the day of 25 hours", async () => {
+    const { answers, hosts } = await program("2027-11-02T10:00:00+02:00");
+    // 30 October has 24 hours and lacks one, 31 October has all of its 25, and 1 November lacks one
+    hosts.pine[HELSINKI] = (at) => (["2027-10-30T09", "2027-11-01T09"].includes(new Date(at).toISOString().slice(0, 13)) ? Number.NaN : 1);
+    expect(line(await answers.conifers(HOME), "Measured")).toContain("30 October 1 (23 hours), 31 October 1, 1 November 1 (23 hours).");
+  });
   test("over a change of the clocks, a day of 23 hours is whole", async () => {
     const { answers, hosts } = await program("2027-03-30T10:00:00+03:00");
     hosts.pine[HELSINKI] = () => 1;
@@ -297,17 +303,17 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
     test("are told whole, each paragraph that speaks of them", async () => {
       for (const p of ["Havupuiden siitepölyä on esimerkissä paljon.", "Keltainen pöly on kuusen.", "Kuusien aika.", "Kuusten aika."]) {
         const { first, said } = await words(["Koivu kukkii.", p]);
-        expect(said).toBe(`Norkko, 2 June: “${p}”`);
+        expect(said).toBe(`Norkko, 2 June, only its paragraphs about conifers: “${p}”`);
         expect(first).toContain("Spruce: no fresh measurement in Finland, but see Norkko's words.");
       }
       const { first, said } = await words(["Mänty kukkii mallissa."], ["Männyt jatkavat.", "Muuta."]);
-      expect(said).toBe("Norkko, 2 June: “Mänty kukkii mallissa.” Forecast for 3–5 June: “Männyt jatkavat.”");
+      expect(said).toBe("Norkko, 2 June, only its paragraphs about conifers: “Mänty kukkii mallissa.” Forecast for 3–5 June: “Männyt jatkavat.”");
       expect(first).toMatch(/Spruce: no fresh measurement in Finland\.$/);
-      expect((await words(["Mänty.", "Koivu.", "Kuusen."], ["Männyt.", "Koivu.", "Havupuut."])).said).toBe("Norkko, 2 June: “Mänty. Kuusen.” Forecast for 3–5 June: “Männyt. Havupuut.”");
-      expect((await words(["Muuta."], ["Männyt."])).said).toBe("Norkko, 2 June: Forecast for 3–5 June: “Männyt.”");
+      expect((await words(["Mänty.", "Koivu.", "Kuusen."], ["Männyt.", "Koivu.", "Havupuut."])).said).toBe("Norkko, 2 June, only its paragraphs about conifers: “Mänty. Kuusen.” Forecast for 3–5 June: “Männyt. Havupuut.”");
+      expect((await words(["Muuta."], ["Männyt."])).said).toBe("Norkko, 2 June, only its paragraphs about conifers: Forecast for 3–5 June: “Männyt.”");
     });
     test("are found by every form of the words, also within a longer one, and a “six” is rather shown than a spruce hidden", async () => {
-      for (const p of ["Kuusi kukkii mallissa.", "Kuusta ja mäntyä on esimerkissä.", "METSÄKUUSI kukkii.", "Kuusia kukkii.", "Männiköt pölyävät.", "Mäntyjen aika.", "Tiedote ilmestyy kuusi päivää viikossa."]) expect((await words([p])).said, p).toBe(`Norkko, 2 June: “${p}”`);
+      for (const p of ["Kuusi kukkii mallissa.", "Kuusta ja mäntyä on esimerkissä.", "METSÄKUUSI kukkii.", "Kuusia kukkii.", "Männiköt pölyävät.", "Mäntyjen aika.", "Tiedote ilmestyy kuusi päivää viikossa."]) expect((await words([p])).said, p).toBe(`Norkko, 2 June, only its paragraphs about conifers: “${p}”`);
     });
     test("without one of them, only that is said, and not that there's none or that nothing is said", async () => {
       for (const p of ["Koivu.", "Kuusitoista asemaa ja kuusikymmentä mallia.", "Kuusisataa.", "Tallens och granens pollen är påhittat."]) expect((await words([p])).said, p).toBe("No Finnish word for pine or spruce was found in the text of Norkko's bulletin of 2 June. It often has none.");
@@ -319,7 +325,7 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
         hosts.instead = (h) => (h.host === FILE ? { body: Buffer.from(text, "latin1") } : undefined);
         return answers.conifers(asked);
       };
-      expect((await legend(everywhere("KK, MMM"))).split("\n").slice(1, 4)).toEqual(["Norkko's levels, only those of conifers:", "Helsinki on 2 June: “Mänty” high. Forecast for 3–5 June: no level given.", "Low: some allergic people may get symptoms. Moderate: many may. High: most do."]);
+      expect((await legend(everywhere("KK, MMM"))).split("\n").slice(1, 5)).toEqual(["Norkko's levels, only those of conifers:", "Helsinki on 2 June: “Mänty” high. Forecast for 3–5 June: no level given.", "“No level given” isn't “no pollen”.", "Low: some allergic people may get symptoms. Moderate: many may. High: most do."]);
       const all = await legend({ ...everywhere("KK"), Oulu: "M" }, {}, "Metsäkuusi");
       expect(all).toContain("\nNorkko's levels, only those of conifers:\nLevels on 2 June. Forecast for 3–5 June, after them:\n- Turku, Helsinki, Imatra, Kuopio, Vaasa, Rovaniemi, Utsjoki: no level given. Forecast: no level given.\n- Oulu: “Metsäkuusi” low. Forecast: no level given.\n“No level given” isn't “no pollen”.\n");
       expect(await legend({ ...everywhere("KK"), Oulu: "M" })).toContain("\nHelsinki on 2 June: no level given. That isn't “no pollen”.\n");
@@ -334,7 +340,7 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
     });
     test("that are old say so, and aren't pointed to from the first line", async () => {
       const { first, said } = await words(["Kuusen siitepölyä."], ["Muuta."], "2027-05-28");
-      expect(said).toMatch(/^Norkko, 28 May \(5 days old, not today's situation\): “Kuusen/);
+      expect(said).toMatch(/^Norkko, 28 May \(5 days old, not today's situation\), only its paragraphs about conifers: “Kuusen/);
       expect(first).toMatch(/Spruce: no fresh measurement in Finland\.$/);
       expect((await words(["Koivu."], ["Muuta."], "2027-05-28")).said).toBe("No Finnish word for pine or spruce was found in the text of Norkko's bulletin of 28 May (5 days old, not today's situation). It often has none.");
       expect((await words(["Kuusen siitepölyä."], ["Muuta."], "2027-05-29")).first).toContain("but see Norkko's words");
@@ -600,7 +606,7 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
     hosts.instead = (h) => (h.host === FILE ? undefined : "hang up");
     const text = await answers.conifers(HOME);
     expect(text.length).toBeLessThanOrEqual(6_000);
-    expect(text).toMatch(/^NOT ALL: Norkko's text is too long .+\nPine: not known today\. .+\nThe monitor in .+\nNorkko, 2 June: “Mänty.+”\nCounted in .+\nEstimate .+\nUsual .+\nTheir .+\nSources: .+\.$/);
+    expect(text).toMatch(/^NOT ALL: Norkko's text is too long .+\nPine: not known today\. .+\nThe monitor in .+\nNorkko, 2 June, only its paragraphs about conifers: “Mänty.+”\nCounted in .+\nEstimate .+\nUsual .+\nTheir .+\nSources: .+\.$/);
   });
   test("the line with the sources is never cut, also when it's the longest", () => {
     const sources = `Sources: ${"x".repeat(600)}.`;

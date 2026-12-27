@@ -5,31 +5,17 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { type Database, Kept } from "../kept.ts";
+import { Kept } from "../kept.ts";
 import { Answers } from "../answers.ts";
 import { Gate, queues } from "../data/gate.ts";
 import { createServer } from "../server.ts";
+import { databaseOf, QUIET } from "./durable.ts";
 import { type Env, keysOf, newKey } from "./env.ts";
 import { type Relay, relayed, through } from "./relay.ts";
 import { type Connecting, Vault } from "./vault.ts";
 
 /** Which assistant asks, added by index.ts once its token was checked */
 export const GRANT = "X-Connected";
-
-/** The SDK's own logger writes to the console */
-const QUIET = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
-
-function databaseOf(storage: DurableObjectStorage): Database {
-  const all: Database["all"] = (sql, ...values) => storage.sql.exec(sql, ...values).toArray();
-  return {
-    all,
-    run(sql, ...values) {
-      all(sql, ...values);
-      return Number(all("SELECT changes() AS n")[0]?.["n"]);
-    },
-    whole: (work) => storage.transactionSync(work),
-  };
-}
 
 interface Parts {
   kept: Kept;

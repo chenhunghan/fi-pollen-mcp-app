@@ -125,16 +125,15 @@ export class Monitors {
   /** The page or, when that can't be read now, whichever of its last answer and the archive goes further. `old` says why. */
   async days({ id, file }: Monitor): Promise<Read<PineDay[]>> {
     const { gate } = this;
-    const since = gate.now();
     const page = await gate
-      .read(HOSTS.monitors, `pine ${id}`, 3 * HOUR, () => gate.ask(HOSTS.monitors, `https://ebas-nrt.nilu.no/plot-html/${id}`, (body) => readPage(utf8(body), gate.now())), since)
+      .read(HOSTS.monitors, `pine ${id}`, 3 * HOUR, () => gate.ask(HOSTS.monitors, `https://ebas-nrt.nilu.no/plot-html/${id}`, (body) => readPage(utf8(body), gate.now())))
       .catch((err: unknown) => {
         if (err instanceof Tell) return { at: 0, value: [], old: err.message };
         throw err;
       });
     if (!page.old) return page;
     try {
-      const archive = await gate.read(HOSTS.archive, `pine archive ${id}`, 3 * HOUR, () => this.fromArchive(file), since);
+      const archive = await gate.read(HOSTS.archive, `pine archive ${id}`, 3 * HOUR, () => this.fromArchive(file));
       const last = (days: PineDay[]): Day => days.at(-1)?.day ?? "";
       return last(archive.value) > last(page.value) ? { ...archive, old: [page.old, archive.old].filter(Boolean).join(" ") } : page;
     } catch (err) {
@@ -146,12 +145,14 @@ export class Monitors {
   private async fromArchive(file: string): Promise<PineDay[]> {
     const { gate } = this;
     const url = `https://thredds.nilu.no/thredds/dodsC/ebas_doi/${file}.nc`;
-    const length = await gate.ask(HOSTS.archive, `${url}.dds`, (body) => {
+    const lengthOf = (body: Uint8Array): number => {
       const n = Number(/\btime = (\d+)\];/.exec(utf8(body))?.[1]);
       if (!(n > 0)) throw new Error("another form");
       return n;
-    });
+    };
+    // Or its length would be asked for with every question while its rows can't be read
+    const length = await gate.ask(HOSTS.archive, `${url}.dds`, lengthOf, { of: file, last: false });
     const rows = `%5B${Math.max(0, length - ROWS)}:1:${length - 1}%5D`;
-    return gate.ask(HOSTS.archive, `${url}.ascii?time${rows},${COLUMN}${rows}`, (body) => readArchive(utf8(body), gate.now()));
+    return gate.ask(HOSTS.archive, `${url}.ascii?time${rows},${COLUMN}${rows}`, (body) => readArchive(utf8(body), gate.now()), { of: file });
   }
 }

@@ -1,0 +1,128 @@
+{
+  "$schema": "./public.schema.json",
+  "name": "io.github.chenhunghan/fi-pollen-mcp-app",
+  "title": {
+    "en": "Pollen in Finland (unofficial)",
+    "fi": "Siitepöly Suomessa (epävirallinen)"
+  },
+  "description": {
+    "en": "Pollen in Finland: birch, alder, hazel, grass, mugwort and ragweed, and pine and spruce.",
+    "fi": "Siitepölytilanne Suomessa: koivu, leppä, pähkinäpensas, heinät, pujo, tuoksukki, mänty ja kuusi."
+  },
+  "about": {
+    "en": "Tells how much pollen there is in Finland, and says where each thing is from. Birch, alder, hazel, grass, mugwort and ragweed come from Norkko, the pollen bulletin of the University of Turku, for 8 places from Turku to Utsjoki. Pine comes from three monitors of the Finnish Meteorological Institute. For spruce there are counts from Sweden and an estimate. A missing level never means that there's no pollen. Neither Norkko, the university nor the institute made, checked or approved it.",
+    "fi": "Kertoo Suomen siitepölytilanteen ja sen, mistä mikin tieto on peräisin. Koivun, lepän, pähkinäpensaan, heinien, pujon ja tuoksukin tiedot ovat Turun yliopiston siitepölytiedotteesta (Norkko), joka kattaa 8 paikkakuntaa Turusta Utsjoelle. Männyn siitepölyä mittaa kolme Ilmatieteen laitoksen laitetta. Kuusesta kerrotaan Ruotsissa lasketut määrät ja arvio. Puuttuva tieto ei koskaan tarkoita, ettei siitepölyä ole. Norkko, Turun yliopisto tai Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
+  },
+  "examples": {
+    "en": [
+      "How much birch pollen is there in Helsinki today, and in the next days?",
+      "Is pine pollen in the air yet?",
+      "Is it alder season in Oulu?",
+      "When does grass pollen usually start in Finland?"
+    ],
+    "fi": [
+      "Paljonko koivun siitepölyä on tänään Helsingissä, entä lähipäivinä?",
+      "Onko männyn siitepölyä jo ilmassa?",
+      "Onko lepän siitepölykausi jo alkanut Oulussa?",
+      "Milloin heinien siitepölykausi yleensä alkaa Suomessa?"
+    ]
+  },
+  "questions": {
+    "en": [
+      {
+        "q": "What's the pollen situation in Finland today?",
+        "a": "Ask an AI assistant that this server is connected to, and say where you are. It reads Norkko's newest bulletin, which comes on Mondays, Wednesdays and Fridays in the season, and says how old it is."
+      },
+      {
+        "q": "Is there pine or spruce pollen in the air?",
+        "a": "Norkko gives no levels for them. Pine is read from three monitors of the Finnish Meteorological Institute, in Helsinki, Kuopio and Pallas. No fresh measurement of spruce was found in Finland, so there are only Norkko's words, counts from Sweden and an estimate from the spring's temperatures."
+      },
+      {
+        "q": "When does the pollen season start and end in Finland?",
+        "a": "In Turku in 1974–2013, alder usually started at the end of March, birch in early May, grass in early June and mugwort in late July. Mugwort usually ended in late August. In some years it was weeks earlier or later, and further north it's later."
+      },
+      {
+        "q": "Why is there no pollen forecast in winter?",
+        "a": "Norkko's bulletins follow the season. From October to February the newest one can be months old, and the answer then says so. That isn't the same as no pollen: hazel and alder can start early in a mild winter."
+      }
+    ],
+    "fi": [
+      {
+        "q": "Mikä on tämän päivän siitepölytilanne?",
+        "a": "Kysy tekoälyavustajalta, johon tämä palvelin on yhdistetty, ja kerro, missä olet. Se lukee Norkon uusimman tiedotteen ja kertoo, miltä päivältä se on. Kauden aikana tiedote ilmestyy maanantaisin, keskiviikkoisin ja perjantaisin."
+      },
+      {
+        "q": "Onko ilmassa männyn tai kuusen siitepölyä?",
+        "a": "Norkko ei ilmoita niiden määriä. Männyn siitepölyä mittaavat Ilmatieteen laitoksen laitteet Helsingissä, Kuopiossa ja Pallaksella. Kuusesta ei löytynyt tuoreita mittauksia Suomesta, joten siitä kerrotaan vain Norkon maininnat, Ruotsissa lasketut määrät ja kevään lämpötiloista laskettu arvio."
+      },
+      {
+        "q": "Milloin siitepölykausi alkaa ja päättyy Suomessa?",
+        "a": "Turussa vuosina 1974–2013 lepän kausi alkoi yleensä maaliskuun lopussa, koivun toukokuun alussa, heinien kesäkuun alussa ja pujon heinäkuun lopulla. Pujon kausi päättyi yleensä elokuun lopulla. Joinakin vuosina kausi oli viikkoja aikaisemmin tai myöhemmin, ja pohjoisempana se on myöhemmin."
+      },
+      {
+        "q": "Miksi talvella ei ole siitepölyennustetta?",
+        "a": "Norkon tiedotteet seuraavat siitepölykautta. Loka–helmikuussa uusin tiedote voi olla kuukausia vanha, ja silloin vastaus kertoo sen. Se ei tarkoita, ettei siitepölyä ole: leutona talvena pähkinäpensas ja leppä voivat alkaa kukkia aikaisin."
+      }
+    ]
+  },
+  "places": [],
+  "sources": [
+    {
+      "name": "Norkko, Turun yliopiston siitepölytiedotus",
+      "url": "https://norkko.fi/",
+      "covers": { "en": "Its bulletin: levels and a forecast for 8 places, and the text", "fi": "Siitepölytiedote: tilanne ja ennuste 8 paikkakunnalla sekä teksti" },
+      "licence": { "en": "Norkko states no licence. It gives the bulletin free of charge to whoever names the source, and it's passed on unchanged", "fi": "Norkko ei ilmoita lisenssiä. Tiedotteen saa käyttöön maksutta, kun lähde mainitaan, ja se välitetään muuttamattomana" }
+    },
+    {
+      "name": "Ilmatieteen laitos, EBAS (NILU)",
+      "url": "https://ebas-nrt.nilu.no/",
+      "covers": { "en": "Pine pollen, measured in Helsinki, Kuopio and Pallas. The measuring is experimental", "fi": "Männyn siitepölyn mittaukset Helsingissä, Kuopiossa ja Pallaksella. Mittaukset ovat kokeellisia" },
+      "licence": { "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi)" }
+    },
+    {
+      "name": "Naturhistoriska riksmuseet, Pollenrapporten",
+      "url": "https://pollenrapporten.se/",
+      "covers": { "en": "Pine and spruce pollen, counted in Stockholm, Umeå, Piteå and Kiruna, for places in Finland within 400 km of them", "fi": "Männyn ja kuusen siitepölyn määrät, jotka on laskettu Tukholmassa, Uumajassa, Piitimessä ja Kiirunassa. Ne kerrotaan Suomen paikoille, jotka ovat enintään 400 kilometrin päässä jostakin näistä" },
+      "licence": { "en": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)", "fi": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.fi)" }
+    },
+    {
+      "name": "Open-Meteo",
+      "url": "https://open-meteo.com/",
+      "covers": { "en": "The European CAMS model's pollen numbers for the next days, and the temperatures for the estimate of pine and spruce", "fi": "Eurooppalaisen CAMS-mallin siitepölylukemat lähipäiville sekä lämpötilat, joista männyn ja kuusen arvio lasketaan" },
+      "licence": { "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Its free service is for non-commercial use only", "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi). Maksutonta palvelua saa käyttää vain ei-kaupallisesti" }
+    },
+    {
+      "name": "Turun yliopisto, Turun siitepölydata 1974–2013",
+      "url": "https://doi.org/10.5281/zenodo.53963",
+      "covers": { "en": "When each plant's season usually starts, is highest and ends, computed from the counts", "fi": "Milloin kunkin kasvin kausi yleensä alkaa, on huipussaan ja päättyy, laskettuna siitepölymääristä" },
+      "licence": { "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi)" }
+    }
+  ],
+  "limits": {
+    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Open-Meteo is asked only so often, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. The bulletin is the same for everyone. It's read again after 3 hours, and so are the monitors, the model after 6, and the rest after 12.",
+    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä enintään 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt käyttämättä. Open-Meteosta haetaan tietoja vain rajallisesti, joten ruuhka-aikana mallin luvut ja arvio voivat puuttua paikasta, josta kukaan ei ole vielä kysynyt. Tiedote on kaikille sama. Se ja männyn mittaukset haetaan uudelleen 3 tunnin, malli 6 tunnin ja muut 12 tunnin kuluttua."
+  },
+  "cannot": {
+    "en": [
+      "Say whether you'll have symptoms, or which medicine to take: ask a doctor or pharmacist",
+      "Tell how much pollen there is on your street: its values are for whole regions",
+      "Conclude from a missing level that there's no pollen",
+      "Give a fresh measurement of spruce in Finland: none was found",
+      "Tell the day's situation in winter: Norkko's newest bulletin can be months old then",
+      "Remember your place or your plants: your assistant does that"
+    ],
+    "fi": [
+      "Sanoa, saatko oireita tai mitä lääkettä sinun pitäisi ottaa: kysy lääkäriltä tai apteekista",
+      "Kertoa, paljonko siitepölyä on juuri sinun kadullasi: tiedot koskevat laajoja alueita",
+      "Päätellä puuttuvasta tiedosta, ettei siitepölyä ole",
+      "Antaa tuoreita mittauksia kuusen siitepölystä Suomessa: niitä ei löytynyt",
+      "Kertoa talvella päivän tilannetta: Norkon uusin tiedote voi silloin olla kuukausia vanha",
+      "Muistaa paikkakuntaasi tai kasvejasi: sen tekee avustajasi"
+    ]
+  },
+  "check": {
+    "tool": "pollen_now",
+    "arguments": { "place": "Turku" },
+    "expect": ["Turku on", "Turun yliopiston siitepölytiedotus (Norkko"]
+  }
+}

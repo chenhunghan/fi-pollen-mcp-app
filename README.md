@@ -94,9 +94,19 @@ For another assistant, add a local (stdio) MCP server there, with the command `n
 
 **To delete it,** run `node dist/index.js reset` in the folder, which deletes what it kept. Then remove the server from your assistant, and delete the folder.
 
+## A server for everybody
+
+The code also has a public server, which anyone can use without a PIN. Your own copy isn't one, and no setting makes it one. What's different there:
+
+- There's nothing to sign in to and nothing to set.
+- Everybody shares its limits, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. Norkko's bulletin, the monitors and Sweden's counts are the same for everyone, so they're there for everyone.
+- What it keeps isn't encrypted. It doesn't keep who asks, but others can find out that somebody asked about an area lately: [SECURITY.md](SECURITY.md#the-public-server).
+
+How to run one is in [wrangler.public.jsonc](wrangler.public.jsonc). Open-Meteo is free for non-commercial use only, so such a server can't have subscriptions or advertisements.
+
 ## Who learns what
 
-- **The services learn roughly where** somebody asks about, to about 10 km, and nothing about who asks or why. Norkko doesn't even learn that.
+- **The services learn roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. Norkko doesn't even learn that.
 - **The server doesn't remember your place or your plants.** Your assistant does. What it read is kept for up to two weeks, on Cloudflare encrypted. There's no log.
 - **The server does nothing by itself.** It asks only when your assistant does, and that can be a routine you've set up.
 - **The company behind your assistant sees everything** you ask and the answers.
@@ -105,7 +115,7 @@ Details: [SECURITY.md](SECURITY.md).
 
 ## When something is wrong
 
-- **"NOT ALL"**, or "couldn't be read": a source didn't answer, or its form has changed. The rest is there. Ask again in a few minutes. When it says that something is too long and cut, asking again doesn't help.
+- **"NOT ALL"**, or "couldn't be read": a source didn't answer, or its form has changed. The rest is there. Ask again after the time that the answer names. When it says that something is too long and cut, asking again doesn't help.
 - **"Not today's situation"**: Norkko's newest bulletin is more than 4 days old. That's usual from autumn to early spring.
 - **Your town isn't found**: Norkko has 8 places. Ask your assistant to use the coordinates of your town instead, and you get the nearest of them.
 - **It isn't what you feel outside**: pollen changes from street to street and hour to hour. These are values for a whole region.

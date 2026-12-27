@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } fro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
+import { Gate, HOSTS, HOUR, oneQuestion, PATIENCE } from "../src/data/gate.ts";
 import { aloneIn, clear, DIRECTORY_VARIABLE, FILE, locked, openFolder, openKept } from "../src/local/files.ts";
 import { later, temporaryFolder } from "./support/setup.ts";
 
@@ -47,6 +48,50 @@ describe("the lock", () => {
     await expect(alone("a.example", async () => "too early")).rejects.toThrow("Another assistant on this computer");
     go();
     await elsewhere;
+  });
+
+  test("is waited for no longer than a question goes on asking", async () => {
+    const folder = temporaryFolder();
+    let go = (): void => undefined;
+    const elsewhere = locked(join(folder, "fetch-a.example.lock"), () => new Promise<void>((done) => (go = done)));
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    later(() => vi.useRealTimers());
+    let said = "";
+    const second = aloneIn(folder)("a.example", async () => "asked").catch((err: Error) => err.message).then((text) => (said = text));
+    await new Promise((r) => setTimeout(r, 50));
+    vi.setSystemTime(start + PATIENCE - 1_000);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(said).toBe("");
+    vi.setSystemTime(start + PATIENCE + 1);
+    expect(await second).toMatch(/^Another assistant on this computer is still asking/);
+    go();
+    await elsewhere;
+    expect(await aloneIn(folder)("a.example", async () => "asked")).toBe("asked");
+  });
+
+  test("is no longer waited for by questions that have ended, so the next one doesn't stand behind them", async () => {
+    const folder = temporaryFolder();
+    let go = (): void => undefined;
+    const elsewhere = locked(join(folder, `fetch-${HOSTS.file.id}.lock`), () => new Promise<void>((done) => (go = done)));
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    later(() => vi.useRealTimers());
+    const { kept, close } = openKept();
+    later(close);
+    const gate = new Gate(kept, vi.fn(), aloneIn(folder));
+    const said: string[] = [];
+    const all = ["one", "two", "three", "four"].map((name) => oneQuestion(() => gate.read(HOSTS.file, name, HOUR, async () => name)).catch((err: Error) => said.push(err.message)));
+    const after = async (ms: number) => (vi.setSystemTime(start + ms), await new Promise((r) => setTimeout(r, 500)), said.length);
+    expect(await after(0)).toBe(0);
+    expect(await after(PATIENCE + 1)).toBe(1);
+    // Each began at the same time, and none waits for more than 45 seconds from then on
+    expect(await after(44_000)).toBe(1);
+    const ended = await after(45_001);
+    go();
+    await elsewhere;
+    expect(ended).toBe(4);
+    await Promise.all(all);
   });
 
   test("that can't be had at all is a fault at once, not somebody else's turn", async () => {

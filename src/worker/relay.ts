@@ -8,7 +8,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type RpcStub, waitUntil } from "cloudflare:workers";
 import { begin, read, send, type Send } from "../data/send.ts";
-import { type Env, mine } from "./env.ts";
 
 /**
  * Nothing when a service gave no answer: an error would lose its class on the
@@ -24,7 +23,7 @@ const PACKED = { headers: { "Accept-Encoding": "gzip" }, encodeResponseBody: "ma
 const FORMATS: Record<string, "gzip" | "brotli"> = { gzip: "gzip", br: "brotli" };
 
 /** In the handler: a call to the object that may ask a service. */
-export function visit<T>(env: Env, call: (object: ReturnType<typeof mine>, relay: Relay) => T): T {
+export function visit<O, T>(object: O, call: (object: O, relay: Relay) => T): T {
   let letGo = (): void => undefined;
   // An assistant that gives up doesn't cut it off: Cloudflare keeps the handler for up to 30 more seconds
   waitUntil(new Promise<void>((resolve) => (letGo = resolve)));
@@ -34,7 +33,7 @@ export function visit<T>(env: Env, call: (object: ReturnType<typeof mine>, relay
     setTimeout(() => late.abort(), ms);
     return begin(url, late.signal, PACKED).catch(() => undefined);
   };
-  return call(mine(env), Object.assign(relay, { [Symbol.dispose]: letGo }));
+  return call(object, Object.assign(relay, { [Symbol.dispose]: letGo }));
 }
 
 /** One assistant's handler, as the object sees it: kept until the answer has ended and nothing is on its way any more. */

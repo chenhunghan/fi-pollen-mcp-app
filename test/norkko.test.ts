@@ -1,12 +1,14 @@
 /** Norkko's file and homepage, and what `pollen_now` makes of them. */
 import { describe, expect, test } from "vitest";
 import { type FromFile, readFile, readHomepage } from "../src/data/norkko.ts";
-import type { Day } from "../src/when.ts";
+import { USUAL } from "../src/usual.ts";
+import { addDays, type Day } from "../src/when.ts";
 import { type Bulletin, everywhere, FakeHosts, FILE, fileOf, finnish, HOMEPAGE, homepageOf, LEGEND, MODEL } from "./emulator/hosts.ts";
 import { program } from "./support/setup.ts";
 
 const TODAY = "2027-05-14";
 const NOW = `${TODAY}T10:00:00+03:00`;
+const HOUR = 3_600_000;
 const usual = (): Bulletin => new FakeHosts(() => Date.parse(NOW)).bulletin;
 const read = (change: Partial<Bulletin>, today = TODAY, legend?: string): FromFile => readFile(Buffer.from(fileOf({ ...usual(), ...change }, legend), "latin1"), today);
 const HELSINKI = { place: "Helsinki" };
@@ -208,9 +210,9 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
     test("a level only in the forecast, or only now, is told with what's missing", async () => {
       const { answers, hosts } = await program(NOW);
       Object.assign(hosts.bulletin, { now: { ...everywhere("K"), Helsinki: "" }, next: { ...everywhere("K"), Turku: "", Oulu: undefined } });
-      expect(await answers.now(HELSINKI)).toContain("Helsinki on 14 May: no level given. Forecast for 15–17 May: birch low.");
-      expect(await answers.now({ place: "Turku" })).toContain("Turku on 14 May: birch low. Forecast for 15–17 May: no level given.");
-      expect(await answers.now({ place: "Oulu" })).toContain("Oulu on 14 May: birch low. Forecast for 15–17 May: not in this forecast.");
+      expect(await answers.now(HELSINKI)).toContain("Helsinki on 14 May: no level given. Forecast for 15–17 May: birch low.\n“No level given” isn't “no pollen”.\nLow: ");
+      expect(await answers.now({ place: "Turku" })).toContain("Turku on 14 May: birch low. Forecast for 15–17 May: no level given.\n“No level given” isn't “no pollen”.\nLow: ");
+      expect(await answers.now({ place: "Oulu" })).toContain("Oulu on 14 May: birch low. Forecast for 15–17 May: not in this forecast.\nLow: ");
     });
     test("codes and lines that nobody understands are told, and not as a level", async () => {
       const { answers, hosts } = await program(NOW);
@@ -280,6 +282,41 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
     test("a forecast is over on the day after its last one", async () => {
       expect(await (await autumn(2)).answers.now({})).toContain("Forecast for 30–31 October, after them:");
       expect(await (await autumn(3)).answers.now({})).toContain("Forecast for 29–30 October, over now, after them:");
+    });
+    test("in winter that's usual, and it says so, but still never that there's no pollen", async () => {
+      const said = async (day: Day, days: number, change: Partial<Bulletin> = {}, asked: object = {}, homepage = 200) => {
+        const { answers, hosts } = await program(`${day}T12:00:00Z`);
+        hosts.bulletin = { ...hosts.bulletin, day: addDays(day, -days), now: everywhere(""), next: everywhere(""), ...change };
+        hosts.instead = (h) => (h.host === HOMEPAGE && homepage !== 200 ? { status: homepage } : undefined);
+        return answers.now(asked);
+      };
+      const USUALLY = "From October to February that's usual. That isn't “no pollen”: hazel and alder can start early.";
+      for (const day of ["2026-10-01", "2026-12-27", "2027-01-01", "2028-02-29"]) {
+        const text = await said(day, 83);
+        expect(text, day).toContain(`83 days old: not today's situation. ${USUALLY}\n`);
+        expect(text, day).toMatch(/no level is given for any of the 8 places\. That isn't “no pollen”\./);
+        expect(await said(day, 4), day).not.toContain(USUALLY);
+      }
+      for (const day of ["2027-03-01", "2027-05-14", "2027-09-30"]) expect(await said(day, 20), day).toMatch(/20 days old: not today's situation\.\n/);
+      // A level is a sign of pollen, also one for the days to come, or for another place
+      for (const codes of ["LL", "?"]) for (const part of ["now", "next"]) for (const asked of [{}, HELSINKI]) {
+        const text = await said("2027-02-25", 6, { [part]: { ...everywhere(""), Oulu: codes } }, asked);
+        expect(text).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\.\n/);
+        expect(text).not.toContain("usual");
+      }
+      expect(await said("2027-02-25", 6, { nextDays: "Joensuu L" })).toMatch(/not today's situation\.\n/);
+      // One that's missing could have had a level
+      for (const change of [{ next: {} }, { next: { ...everywhere(""), Oulu: undefined } }, { now: { ...everywhere(""), Oulu: undefined } }]) expect(await said("2027-02-25", 6, change)).toMatch(/not today's situation\.\n/);
+      // And when a newer one couldn't be looked for, it isn't known that this is usual
+      expect(await said("2027-02-25", 6, {}, {}, 500)).toMatch(/ 6 days old: not today's situation\. There may be a newer one\. Norkko's homepage answered with an error \(500\)\./);
+      // Nor is it when its levels couldn't be read
+      const { answers, hosts } = await program("2027-02-25T12:00:00Z");
+      hosts.newer = { day: "2027-02-19", words: ["Keksitty."], forecast: [] };
+      hosts.instead = (h) => (h.host === FILE ? { status: 500 } : undefined);
+      expect(await answers.now({})).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\. NOT ALL: its levels by place couldn't be read\./);
+      // By the table of what's usual, no season begins or ends then
+      const days = Object.values(USUAL).flatMap(({ start, end }) => [start[0], end[2]]);
+      expect(days.filter((d) => d < "03-01" || d >= "10-01")).toEqual([]);
     });
     test("5 days old isn't today's, and says so when the homepage has the same", async () => {
       const { answers, hosts } = await autumn(5);
@@ -398,7 +435,7 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       const older = await broken("2027-05-12");
       expect(await older.now(HELSINKI)).toMatch(/^Norkko's bulletin of Friday 14 May 2027, today\. NOT ALL: its text couldn't be read, and the newest that could be is of 12 May\.\nHelsinki on 14 May: birch high/);
       expect(await older.now(HELSINKI)).toContain("Norkko's words of 12 May: “Männyn aika.”");
-      expect(await older.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read, and the newest that could be is of 12 May\.\nPine: [\s\S]+\nNorkko, 12 May: “Männyn aika\.”/);
+      expect(await older.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read, and the newest that could be is of 12 May\.\nPine: [\s\S]+\nNorkko, 12 May, only its paragraphs about conifers: “Männyn aika\.”/);
       const none = await broken();
       expect(await none.now(HELSINKI)).toMatch(/^Norkko's bulletin of Friday 14 May 2027, today\. NOT ALL: its text couldn't be read\. Norkko's homepage answered with an error \(503\)\./);
       expect(await none.conifers(HELSINKI)).toMatch(/^NOT ALL: the text of Norkko's newest bulletin couldn't be read\.\nPine: [\s\S]+\nNorkko's words couldn't be read\. Norkko's homepage answered with an error \(503\)/);
@@ -476,10 +513,29 @@ describe("the model", () => {
     expect(await say((plant, day) => (plant === "birch" ? (day === "2027-05-15" ? null : 5) : plant === "grass" && day === "2027-05-14" ? 1 : plant === "grass" && day === "2027-05-15" ? 0.5 : plant === "alder" ? (day === "2027-05-17" ? null : 0) : 0.3))).toBe("\nModel for Helsinki, grains/m³ a day, Fri–Mon: birch 5, ?, 5, 5. grass 1, 1, under 1, under 1. Under 1: mugwort and ragweed. Not known on every day: alder. “?” is not known. It can be far off: Norkko comes first.");
     expect(await say(() => null)).toContain("Fri–Mon: Not known on every day: alder, birch, grass, mugwort and ragweed. It can");
   });
-  test("a day is known from 12 hours on", async () => {
-    const until = (n: number) => say((plant, day, hour) => (plant === "birch" ? (day === "2027-05-14" && hour >= n ? null : 6) : 0));
-    expect(await until(12)).toContain("birch 6, 6, 6, 6.");
+  test("a day is known from 12 hours on, and says from how many when some are missing", async () => {
+    const until = (n: number, value = 6) => say((plant, day, hour) => (plant === "birch" ? (day === "2027-05-14" && hour >= n ? null : value) : 0));
+    expect(await until(24)).toContain("birch 6, 6, 6, 6.");
+    expect(await until(24)).not.toContain("the rest of that day");
+    for (const n of [23, 22, 12]) expect(await until(n)).toMatch(new RegExp(`: birch 6 \\(${n} hours\\), 6, 6, 6\\. Under 1: .+ “\\(${n} hours\\)”: the rest of that day is not known\\. It can be far off`));
     expect(await until(11)).toContain("birch ?, 6, 6, 6.");
+    // Half a day of nothing isn't a day of nothing
+    expect(await until(12, 0)).toContain("Fri–Mon: birch 0 (12 hours), 0, 0, 0. Under 1: alder, grass, mugwort and ragweed. “(12 hours)”: the rest of that day is not known. It can");
+    // Each number of hours once, and a day of which nothing is known has none
+    expect(await say((plant, day, hour) => (day === "2027-05-15" ? null : hour < { alder: 12, birch: 20, grass: 20, mugwort: 24, ragweed: 24 }[plant]! ? 6 : null))).toContain("birch 6 (20 hours), ?, 6 (20 hours), 6 (20 hours). grass 6 (20 hours), ?, 6 (20 hours), 6 (20 hours). mugwort 6, ?, 6, 6. ragweed 6, ?, 6, 6. “?” is not known. “(12 hours)” and “(20 hours)”: the rest of that day is not known. It can");
+  });
+  test("the hours stay with their own day when the first one is over", async () => {
+    const { answers, hosts, clock } = await program("2027-05-14T23:30:00+03:00");
+    hosts.modelled = (_, day, hour) => (day === TODAY && hour >= 12 ? null : 6);
+    expect(await answers.now(HELSINKI)).toContain("Fri–Mon: alder 6 (12 hours), 6, 6, 6.");
+    clock.at += HOUR;
+    expect(await answers.now(HELSINKI)).toContain("Sat–Mon: alder 6, 6, 6.");
+  });
+  test("what version 0.1.2 kept is told as it was", async () => {
+    const { answers, kept, clock } = await program(NOW);
+    const means = Object.fromEntries(["alder", "birch", "grass", "mugwort", "ragweed"].map((plant) => [plant, [plant === "birch" ? 5 : 0, null]]));
+    kept.put(`${MODEL} 60.2 24.9`, { at: clock.at, value: { days: [TODAY, "2027-05-15"], means } });
+    expect(await answers.now(HELSINKI)).toContain("Fri–Sat: birch 5, ?. Not known on every day: alder, grass, mugwort and ragweed.");
   });
   test("what's kept is told with its time when it can't be asked again, and days that are over aren't told", async () => {
     const { answers, hosts, clock } = await program(NOW);

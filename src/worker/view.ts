@@ -1,5 +1,6 @@
 /** What every page needs: the person's language, its words, and who's asking. */
 import packageJson from "../../package.json" with { type: "json" };
+import { network } from "./address.ts";
 import { ask, languageOf, page, type Language, type PageOptions } from "./html.ts";
 import type { Env } from "./env.ts";
 import { hash } from "./keys.ts";
@@ -22,22 +23,10 @@ export const quietLink = (href: string, text: string): string => `<a class="quie
 export const goLink = (href: string, text: string): string => `<a class="go" href="${href}">${text}</a>`;
 export const whoMade = ({ w }: View): string => ask(w.whoMade, w.unofficial(packageJson.version));
 
-/** Who's asking, for the limits: a hash of the address. Of an IPv6 one the first half, which is what one connection has. */
+/** Who's asking, for the limits: a hash of the address. */
 export function addressOf(request: Request): string {
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
   return hash(network(ip)).toString("base64url").slice(0, 22);
-}
-export function network(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  const four = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip)?.[1];
-  if (four) return four;
-  const [head = "", tail] = ip.toLowerCase().split("::");
-  const [left, right] = [head, tail ?? ""].map((part) => (part ? part.split(":") : []));
-  const zeros = Array<string>(Math.max(0, 8 - (left?.length ?? 0) - (right?.length ?? 0))).fill("0");
-  return [...(left ?? []), ...(tail === undefined ? [] : zeros), ...(right ?? [])]
-    .slice(0, 4)
-    .map((group) => group.replace(/^0+(?=.)/, ""))
-    .join(":");
 }
 
 const COOKIE_AGE = 900;

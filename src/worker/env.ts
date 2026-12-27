@@ -1,5 +1,6 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { randomBytes } from "node:crypto";
+import { inEu } from "./durable.ts";
 import { Keys } from "./keys.ts";
 import type { Pollen } from "./object.ts";
 
@@ -12,17 +13,6 @@ export interface Env {
   /** The connected assistants */
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
-}
-
-/** Kept, and run, only inside the EU. Requests to the sources leave from the Worker (relay.ts). */
-function inEu(objects: Env["POLLEN"]): Env["POLLEN"] {
-  try {
-    return objects.jurisdiction("eu");
-  } catch (err) {
-    // Only the runtime on a developer's computer says this. After any other error, going on would store the data anywhere
-    if (err instanceof Error && err.message === "Jurisdiction restrictions are not implemented in workerd.") return objects;
-    throw err;
-  }
 }
 
 /** Never change the names: another name is a new, empty object. */
