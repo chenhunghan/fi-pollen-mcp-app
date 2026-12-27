@@ -505,10 +505,20 @@ describe("the model", () => {
     expect(await say((plant, day) => (plant === "birch" ? (day === "2027-05-15" ? null : 5) : plant === "grass" && day === "2027-05-14" ? 1 : plant === "grass" && day === "2027-05-15" ? 0.5 : plant === "alder" ? (day === "2027-05-17" ? null : 0) : 0.3))).toBe("\nModel for Helsinki, grains/m³ a day, Fri–Mon: birch 5, ?, 5, 5. grass 1, 1, under 1, under 1. Under 1: mugwort and ragweed. Not known on every day: alder. “?” is not known. It can be far off: Norkko comes first.");
     expect(await say(() => null)).toContain("Fri–Mon: Not known on every day: alder, birch, grass, mugwort and ragweed. It can");
   });
-  test("a day is known from 12 hours on", async () => {
-    const until = (n: number) => say((plant, day, hour) => (plant === "birch" ? (day === "2027-05-14" && hour >= n ? null : 6) : 0));
-    expect(await until(12)).toContain("birch 6, 6, 6, 6.");
+  test("a day is known from 12 hours on, and says from how many when some are missing", async () => {
+    const until = (n: number, value = 6) => say((plant, day, hour) => (plant === "birch" ? (day === "2027-05-14" && hour >= n ? null : value) : 0));
+    // On the day when the clocks change there are 23
+    for (const n of [24, 23]) expect(await until(n)).toContain("birch 6, 6, 6, 6.");
+    for (const n of [22, 12]) expect(await until(n)).toContain(`birch 6 (${n} hours), 6, 6, 6.`);
     expect(await until(11)).toContain("birch ?, 6, 6, 6.");
+    // Half a day of nothing isn't a day of nothing
+    expect(await until(12, 0)).toContain("Fri–Mon: birch 0 (12 hours), 0, 0, 0. Under 1: alder, grass, mugwort and ragweed. It");
+  });
+  test("what version 0.1.2 kept is told as it was", async () => {
+    const { answers, kept, clock } = await program(NOW);
+    const means = Object.fromEntries(["alder", "birch", "grass", "mugwort", "ragweed"].map((plant) => [plant, [plant === "birch" ? 5 : 0, null]]));
+    kept.put(`${MODEL} 60.2 24.9`, { at: clock.at, value: { days: [TODAY, "2027-05-15"], means } });
+    expect(await answers.now(HELSINKI)).toContain("Fri–Sat: birch 5, ?. Not known on every day: alder, grass, mugwort and ragweed.");
   });
   test("what's kept is told with its time when it can't be asked again, and days that are over aren't told", async () => {
     const { answers, hosts, clock } = await program(NOW);

@@ -59,6 +59,8 @@ export function whole(...all: Line[]): string {
 const isWinter = (today: Day): boolean => today.slice(5) >= "10-01" || today.slice(5) < "03-01";
 /** No level for any place, now or in the days to come, and no line that could be one */
 const isBare = ({ now, next, unread }: Codes): boolean => !unread.length && [now, next].every((levels) => Object.values(levels).every((all) => !all.length));
+/** When it isn't from a whole day. One when the clocks change has 23 hours */
+const sayPart = (hours = 24): string => (hours < 23 ? ` (${hours} hours)` : "");
 /** A little isn't 0 */
 const amount = (n: number): string => (n > 0 && n < 0.5 ? "under 1" : String(Math.round(n)));
 
@@ -243,17 +245,17 @@ const sayOld = ({ at, old }: Read<unknown>, today: Day): string => (old ? ` Read
 function sayModel(model: Tried<Model>, { place, km }: Where, today: Day): string {
   const name = `Model for ${km === undefined ? place.name : "the place you asked about"}`;
   if ("why" in model) return `${name}: not known. ${model.why}`;
-  const { days, means } = model.value;
+  const { days, means, hours } = model.value;
   const from = days.findIndex((d) => d >= today);
   if (from < 0) return `${name}: not known for today.${sayOld(model, today)}`;
   const span = [...new Set([days[from]!, days.at(-1)!])].map(weekday).join("–");
-  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from) }));
-  const shown = all.filter(({ some }) => some.some((n) => n !== null && n >= 1));
+  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from), parts: means[plant].map((n, i) => (n === null ? "" : sayPart(hours?.[plant][i]))).slice(from) }));
+  const shown = all.filter(({ some, parts }) => some.some((n, i) => n !== null && (n >= 1 || parts[i])));
   const rest = all.filter((a) => !shown.includes(a));
   const [low, unknown] = [rest.filter(({ some }) => !some.includes(null)), rest.filter(({ some }) => some.includes(null))].map((some) => and(some.map((s) => s.plant)));
   return [
     `${name}, grains/m³ a day, ${span}:`,
-    ...shown.map(({ plant, some }) => `${plant} ${some.map((n) => (n === null ? "?" : amount(n))).join(", ")}.`),
+    ...shown.map(({ plant, some, parts }) => `${plant} ${some.map((n, i) => (n === null ? "?" : `${amount(n)}${parts[i]}`)).join(", ")}.`),
     low && `Under 1: ${low}.`,
     unknown && `Not known on every day: ${unknown}.`,
     shown.some(({ some }) => some.includes(null)) && "“?” is not known.",
@@ -322,8 +324,7 @@ function sayMeasured({ one, km, read }: Measured, today: Day): string {
   const from = [addDays(newest.day, -2), ...("day" in status ? [status.day] : [])].sort()[0]!;
   const days = eachDay({ from, to: newest.day }).map((day) => {
     const found = read.value.find((d) => d.day === day);
-    // A day when the clocks change has 23 hours
-    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${found.hours < 23 ? ` (${found.hours} hours)` : ""}` : "not known"}`;
+    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${sayPart(found.hours)}` : "not known"}`;
   });
   return `Measured in ${name}, pine family, grains/m³ a day: ${days.join(", ")}.${why}`;
 }
