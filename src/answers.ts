@@ -251,6 +251,7 @@ function sayModel(model: Tried<Model>, { place, km }: Where, today: Day): string
   const span = [...new Set([days[from]!, days.at(-1)!])].map(weekday).join("–");
   const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from), parts: means[plant].map((n, i) => (n === null ? "" : sayPart(hours?.[plant][i]))).slice(from) }));
   const shown = all.filter(({ some, parts }) => some.some((n, i) => n !== null && (n >= 1 || parts[i])));
+  const partly = [...new Set(shown.flatMap(({ parts }) => parts.filter(Boolean)))].map((part) => `“${part.trim()}”`);
   const rest = all.filter((a) => !shown.includes(a));
   const [low, unknown] = [rest.filter(({ some }) => !some.includes(null)), rest.filter(({ some }) => some.includes(null))].map((some) => and(some.map((s) => s.plant)));
   return [
@@ -259,6 +260,7 @@ function sayModel(model: Tried<Model>, { place, km }: Where, today: Day): string
     low && `Under 1: ${low}.`,
     unknown && `Not known on every day: ${unknown}.`,
     shown.some(({ some }) => some.includes(null)) && "“?” is not known.",
+    partly.length > 0 && `${and(partly)}: the rest of that day is not known.`,
     "It can be far off: Norkko comes first.",
   ].filter(Boolean).join(" ") + sayOld(model, today);
 }
