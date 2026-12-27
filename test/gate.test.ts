@@ -8,7 +8,7 @@ import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.t
 import { Kept } from "../src/kept.ts";
 import { openKept } from "../src/local/files.ts";
 import { Tell } from "../src/tell.ts";
-import { AHEAD, EBAS, FakeHosts, FILE, HOMEPAGE, MODEL, PALLAS, PAST, SWEDEN, THREDDS } from "./emulator/hosts.ts";
+import { AHEAD, EBAS, FakeHosts, FILE, HOMEPAGE, type Heard, type Instead, MODEL, PALLAS, PAST, SWEDEN, THREDDS } from "./emulator/hosts.ts";
 import { later, memory, program, temporaryFolder, timed } from "./support/setup.ts";
 
 const NOW = "2027-06-02T10:00:00+03:00";
@@ -116,6 +116,41 @@ describe("a host that's in trouble", () => {
     const tries = hosts.asked.filter((a) => a === `monitor ${PALLAS}`).length;
     expect(tries).toBeLessThanOrEqual(4 * 8);
     expect(tries).toBeGreaterThanOrEqual(3 * 8);
+  });
+  // One request says how many rows there are, and the next one gets them
+  test.each<[string, Instead | "hang up"]>([
+    ["refused", { status: 400 }],
+    ["broken", { status: 500 }],
+    ["in another form", { body: "x" }],
+    ["silent", "hang up"],
+  ])("a monitor's archive whose rows are %s isn't asked how long it is with every question", async (_, rows) => {
+    const { answers, hosts, clock } = await program(NOW);
+    hosts.behind = 1;
+    hosts.instead = (h) => (h.host === EBAS ? { status: 500 } : h.host === THREDDS && h.path.includes(".ascii") ? rows : undefined);
+    const ask = async (minutes: number, times = 50) => {
+      const before = hosts.asked.length;
+      for (let i = 0; i < times; i++) await answers.conifers({ place: "Helsinki" });
+      clock.at += minutes * MINUTE;
+      return hosts.asked.slice(before).filter((a) => /archive|length/.test(a));
+    };
+    const both = ["length FI0038U", "archive FI0038U"];
+    expect(await ask(2)).toEqual(both);
+    // Its length was there each time, and that says nothing about its rows
+    expect(await ask(20)).toEqual(both);
+    expect(await ask(20)).toEqual(both);
+    hosts.instead = (h) => (h.host === EBAS ? { status: 500 } : undefined);
+    expect(await ask(0)).toEqual(both);
+    expect(await answers.conifers({ place: "Helsinki" })).toContain("Measured in Kumpula, Helsinki");
+  });
+  // docs/sources.md counts it
+  test("one of Sweden's counts that always fails leaves room for the others within the hour", async () => {
+    const { answers, hosts, clock } = await program(NOW);
+    const isWrong = (h: Heard) => h.host === SWEDEN && /region_id=[^&]*3a32&pollen_id=[^&]*39&/.test(h.path);
+    hosts.instead = (h) => (isWrong(h) ? { status: 422 } : undefined);
+    for (const end = clock.at + HOUR; clock.at < end; clock.at += MINUTE) await answers.conifers({ place: "Turku" });
+    for (const place of ["Vaasa", "Oulu", "Utsjoki"]) expect(await answers.conifers({ place })).toMatch(/\nCounted in .+ Pine: 640 on .+ Spruce: 3 on /);
+    const wrong = hosts.heard.filter(isWrong).length;
+    expect([wrong, hosts.asked.filter((a) => a === "sweden").length]).toEqual([4, 11]);
   });
   test("one that fails again is left alone for longer, until it has answered", async () => {
     let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });

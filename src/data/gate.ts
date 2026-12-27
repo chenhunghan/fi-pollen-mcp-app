@@ -162,14 +162,18 @@ export class Gate {
     }
   }
 
-  /** What `understand` makes of an answer. One that it can't use is a failure like any other, never an empty answer. */
-  async ask<T>(host: Host, url: string, understand: (body: Uint8Array) => T): Promise<T> {
+  /**
+   * What `understand` makes of an answer. One that it can't use is a failure like any
+   * other, never an empty answer. When one thing takes several requests, each says what
+   * it's `of`: they rest together, and only the `last` one's answer ends that.
+   */
+  async ask<T>(host: Host, url: string, understand: (body: Uint8Array) => T, { of = url, last = true }: { of?: string; last?: boolean } = {}): Promise<T> {
     // Only this question rests when its failure says nothing about the others: another station may be fine
-    const question = { id: this.named("question", createHash("sha256").update(url).digest("base64url")), name: host.name };
+    const question = { id: this.named("question", createHash("sha256").update(of).digest("base64url")), name: host.name };
     const { body } = await this.answer(host, question, url);
     try {
       const understood = understand(body);
-      for (const { id } of [host, question]) this.kept.remove(`failed ${id}`);
+      if (last) for (const { id } of [host, question]) this.kept.remove(`failed ${id}`);
       return understood;
     } catch (err) {
       // Not what was thrown: its text could hold a part of the answer

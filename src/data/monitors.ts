@@ -145,12 +145,14 @@ export class Monitors {
   private async fromArchive(file: string): Promise<PineDay[]> {
     const { gate } = this;
     const url = `https://thredds.nilu.no/thredds/dodsC/ebas_doi/${file}.nc`;
-    const length = await gate.ask(HOSTS.archive, `${url}.dds`, (body) => {
+    const lengthOf = (body: Uint8Array): number => {
       const n = Number(/\btime = (\d+)\];/.exec(utf8(body))?.[1]);
       if (!(n > 0)) throw new Error("another form");
       return n;
-    });
+    };
+    // Or its length would be asked for with every question while its rows can't be read
+    const length = await gate.ask(HOSTS.archive, `${url}.dds`, lengthOf, { of: file, last: false });
     const rows = `%5B${Math.max(0, length - ROWS)}:1:${length - 1}%5D`;
-    return gate.ask(HOSTS.archive, `${url}.ascii?time${rows},${COLUMN}${rows}`, (body) => readArchive(utf8(body), gate.now()));
+    return gate.ask(HOSTS.archive, `${url}.ascii?time${rows},${COLUMN}${rows}`, (body) => readArchive(utf8(body), gate.now()), { of: file });
   }
 }

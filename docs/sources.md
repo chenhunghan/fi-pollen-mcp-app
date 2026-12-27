@@ -77,7 +77,9 @@ The limits in `src/data/gate.ts` were set for one family. In the public server (
 | Their archive, when the page isn't enough | 3, each of two requests | 3 hours | 48 | 12 |
 | Sweden's counts | 8 | 12 hours | 16 | 12 |
 
-All of it fits into any one hour, so nobody gets only a share of it: the first who asks brings it for everybody.
+As long as nothing fails, all of it fits into any one hour, so nobody gets only a share of it: the first who asks brings it for everybody.
+
+What fails is tried again after 2 minutes, and after that every 20, so 4 times in the first hour and 3 in each later one. Then it doesn't always fit. One monitor's archive is 8 requests of the 12 when its rows can't be read, and three are 24. Of Sweden's 8 counts, one that comes as an error or in an unknown form is 4 requests, so with the others that's 11 of 12, and with two of them it's 14. What was read before is told all the same, up to two weeks old and with its day. What wasn't is missing until the hour has room again, which the answer says.
 
 **Another answer for each place.** Only Open-Meteo. Everyone in the same square of 0.1°, about 5 by 11 km, has the same reading, and Norkko's 8 places are 8 of these squares. The model is one request for a square every 6 hours, and the temperatures are two every 12, from April to mid-July.
 
