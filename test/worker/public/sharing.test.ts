@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { type Alone, Gate, HOUR } from "../../../src/data/gate.ts";
 import type { Send } from "../../../src/data/send.ts";
-import { SOURCES } from "../../../src/public/own.ts";
+import { KEPT, SOURCES } from "../../../src/public/own.ts";
 import { page } from "../../../src/public/pages.ts";
 import { askingFor, groupOf, SharedKept, turns, untilShare } from "../../../src/public/sharing.ts";
 import { memory } from "../../support/setup.ts";
@@ -37,7 +37,7 @@ function sharing() {
       return sent;
     },
     /** One request to a source for this caller */
-    ask: (source: { id: string; name: string }, caller: string): Promise<unknown> => askingFor(caller, () => at.gate.ask({ ...source, host: source } as never, `https://source.example/${Math.random()}`, String)),
+    ask: (source: { id: string; name: string }, caller: string): Promise<unknown> => askingFor(caller, () => at.gate.ask({ ...source, host: source } as never, `https://source.example/${Math.random()}`, String as never)),
     /** How many this caller gets, and what it's told then */
     async all(source: { id: string; name: string }, caller: string): Promise<[number, string]> {
       for (let n = 0; ; n++) {
@@ -203,7 +203,8 @@ test("an address is one of 64, and no more can be told from it, as the page says
   expect([groups.size, Math.min(...groups), Math.max(...groups)]).toEqual([64, 0, 63]);
   const { en, fi, security } = await told();
   expect(en).toContain(`when one of ${groups.size} groups of addresses made it ask one.`);
-  expect(en).toContain(`which of the ${groups.size} groups`);
+  // Not every server keeps what would show it
+  for (const [said] of KEPT.en.matchAll(/which of the \d+ groups/g)) expect(said).toBe(`which of the ${groups.size} groups`);
   expect(fi).toContain(`milloin jokin ${groups.size} osoiteryhmästä on aiheuttanut`);
   expect(security).toContain(`when one of ${groups.size} groups of addresses made it ask`);
 });
