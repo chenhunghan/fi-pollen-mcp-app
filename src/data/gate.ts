@@ -52,8 +52,8 @@ const question = new AsyncLocalStorage<{ since?: number }>();
 /** All that `run` asks for is one question. It begins with the first of it */
 export const oneQuestion = <T>(run: () => T): T => question.run({}, run);
 
-/** Runs one at a time for each host: on a computer over all of its processes */
-export type Alone = <T>(name: string, run: () => Promise<T>) => Promise<T>;
+/** Runs one at a time for each host: on a computer over all of its processes. Whoever asked waits for `left` more milliseconds */
+export type Alone = <T>(name: string, run: () => Promise<T>, left?: () => number) => Promise<T>;
 /** One at a time for each host in this process, in the order they came. */
 export function queues(): Alone {
   const last = new Map<string, Promise<unknown>>();
@@ -121,12 +121,14 @@ export class Gate {
   private async turn<T>(host: Host, run: () => Promise<T>): Promise<T> {
     const taken = this.taken();
     if (taken >= PATIENCE) throw this.late(host);
+    const ms = PATIENCE + LIMITS.ms - taken;
+    const end = this.now() + ms;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(this.late(host)), PATIENCE + LIMITS.ms - taken);
+      timer = setTimeout(() => reject(this.late(host)), ms);
     });
     try {
-      return await Promise.race([this.alone(host.id, run), late]);
+      return await Promise.race([this.alone(host.id, run, () => end - this.now()), late]);
     } finally {
       clearTimeout(timer);
     }
