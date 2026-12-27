@@ -126,7 +126,7 @@ export class Answers {
   private about({ words, map, missing, unsure, noText }: Bulletin, day: Day, today: Day): string {
     const isOld = daysBetween(day, today) > FRESH_DAYS;
     const why = missing.join(" ");
-    const isUsual = isWinter(today) && !unsure && map !== undefined && isBare(map);
+    const isUsual = isWinter(today) && !unsure && !noText && map?.day === day && isBare(map);
     return [
       isOld ? `Norkko's newest bulletin${unsure ? " that could be read" : ""} is of ${sayLongDay(day)}, ${sayAge(day, today)}: not today's situation.${isUsual ? ` From October to February that's usual. ${ISNT_NONE.slice(0, -1)}: hazel and alder can start early.` : ""}` : `Norkko's bulletin of ${sayLongDay(day)}, ${sayAge(day, today)}.`,
       noText && sayNoText("its text", words, today),

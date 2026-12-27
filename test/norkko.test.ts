@@ -314,6 +314,16 @@ Sources: Turun yliopiston siitepölytiedotus (Norkko, https://norkko.fi/); CAMS 
       hosts.newer = { day: "2027-02-19", words: ["Keksitty."], forecast: [] };
       hosts.instead = (h) => (h.host === FILE ? { status: 500 } : undefined);
       expect(await answers.now({})).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\. NOT ALL: its levels by place couldn't be read\./);
+      // … or are from an older bulletin than the text
+      const text = await program("2027-02-25T12:00:00Z");
+      text.hosts.bulletin = { ...text.hosts.bulletin, day: "2027-02-12", now: everywhere(""), next: everywhere("") };
+      text.hosts.newer = { day: "2027-02-19", words: ["Keksitty."], forecast: [] };
+      expect(await text.answers.now({})).toMatch(/^Norkko's newest bulletin is of Friday 19 February 2027, 6 days old: not today's situation\.\n[^]*On 12 February, no level is given/);
+      // … or when the newest text couldn't be read
+      text.clock.at += 24 * HOUR;
+      text.hosts.bulletin = { ...text.hosts.bulletin, day: "2027-02-20" };
+      text.hosts.instead = (h) => (h.host === FILE ? { body: fileOf(text.hosts.bulletin).replace(/\(END\)[^]*/, "") } : undefined);
+      expect(await text.answers.now({})).toMatch(/^Norkko's newest bulletin is of Saturday 20 February 2027, 6 days old: not today's situation\. NOT ALL: its text couldn't be read, and the newest that could be is of 19 February\.\n/);
       // By the table of what's usual, no season begins or ends then
       const days = Object.values(USUAL).flatMap(({ start, end }) => [start[0], end[2]]);
       expect(days.filter((d) => d < "03-01" || d >= "10-01")).toEqual([]);
