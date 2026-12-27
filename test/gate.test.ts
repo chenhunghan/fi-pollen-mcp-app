@@ -447,6 +447,18 @@ describe("what's kept", () => {
     expect((await g.read(HOST, "a", HOUR, load)).value).toBe("x");
     expect(load).toHaveBeenCalledTimes(2);
   });
+  // Cloudflare can end the part that asks (src/worker/relay.ts). That's no failure of the source
+  test("nor for one that was lost on its way, once it has taken too long", async () => {
+    const { kept } = memory(() => clock.at);
+    const clock = { at: Date.parse(NOW) };
+    const lost = (ms: number) => vi.fn<Send>(async (_, { again }) => ((clock.at += ms), again() ? { status: 200, headers: {}, body: bytes("ok") } : Promise.reject(new NoAnswer())));
+    const ask = (ms: number) => oneQuestion(() => new Gate(kept, lost(ms), queues()).ask(HOST, URL_A, utf8)).then(String, (err: Error) => err.message);
+    expect(await ask(PATIENCE - 1)).toBe("ok");
+    expect(await ask(PATIENCE)).toBe("The archive of FMI's monitors wasn't asked this time: the answers before it took too long. Ask again in a minute.");
+    expect(kept.get(`away ${HOST.id}`)).toBeUndefined();
+    // Two for the first one, and one for the other
+    expect(kept.get<number[]>(`times asked ${HOST.id}`)).toHaveLength(3);
+  });
   test("or it says what trouble the next host is in, when it's in some", async () => {
     const { gate: g, clock, ask } = gate((url) => (url === URL_A ? new NoAnswer() : {}));
     const why = await ask();

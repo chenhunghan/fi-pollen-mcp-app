@@ -201,7 +201,12 @@ export class Gate {
     if (!allowed.ok) throw new Tell(`${host.name} has been asked ${most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
     let answer: Answer;
     try {
-      answer = await this.send(url, { ...LIMITS, again: () => this.kept.allow(limit).ok });
+      const again = (): boolean => {
+        // Not the source's failure, so nothing rests
+        if (this.taken() >= PATIENCE) throw this.late(host);
+        return this.kept.allow(limit).ok;
+      };
+      answer = await this.send(url, { ...LIMITS, again });
     } catch (err) {
       if (err instanceof NoAnswer) throw this.failed(question, "didn't answer", host);
       throw err;
