@@ -256,6 +256,17 @@ describe("what's kept", () => {
     expect((await g.read(HOST, "a", HOUR, load)).value).toBe("x");
     expect(load).toHaveBeenCalledTimes(2);
   });
+  test("or it says what trouble the next host is in, when it's in some", async () => {
+    const { gate: g, clock, ask } = gate((url) => (url === URL_A ? new NoAnswer() : {}));
+    const why = await ask();
+    expect(why).toMatch(/^Sweden's pollen service didn't answer\. It's asked again after /);
+    const said = await oneQuestion(async () => {
+      await g.ask(HOSTS.file, "https://siirto.siitepoly.fi/a", utf8);
+      clock.at += PATIENCE;
+      return g.read(HOST, "a", HOUR, async () => "x").then(String, (err: Error) => err.message);
+    });
+    expect(said).toBe(why);
+  });
   describe("while others are asked", () => {
     /** Each question reads this first, and then something more, when it has seconds left */
     const waiting = async (names: string[], answer: () => ReturnType<Send>, alone = queues()) => {
@@ -266,8 +277,9 @@ describe("what's kept", () => {
       const start = Date.now();
       const seconds = () => (Date.now() - start) / 1000;
       const r = (name: string) => g.read(HOST, name, HOUR, () => g.ask(HOST, name, utf8)).then(({ value }) => value, (err: Error) => err.message);
-      const all = Promise.all(names.map((name) => oneQuestion(async () => ({ first: await r(name), at: seconds(), more: await r(`${name} more`), end: seconds() }))));
-      await vi.advanceTimersByTimeAsync(46_000);
+      let done = false;
+      const all = Promise.all(names.map((name) => oneQuestion(async () => ({ first: await r(name), at: seconds(), more: await r(`${name} more`), end: seconds() })))).finally(() => (done = true));
+      while (!done) await vi.advanceTimersByTimeAsync(500);
       // On Cloudflare one that's left would keep the object awake, which the free plan counts
       return { all: await all, heard, timers: vi.getTimerCount() };
     };
@@ -289,6 +301,19 @@ describe("what's kept", () => {
       const { all, timers } = await waiting(["one"], ok, () => new Promise(() => undefined));
       expect(all).toEqual([{ first: LATE, at: 45, more: LATE, end: 45 }]);
       expect(timers).toBe(0);
+    });
+    test("that's counted from its beginning, also when another host has taken a part of it", async () => {
+      vi.useFakeTimers({ now: Date.parse(NOW) });
+      later(() => vi.useRealTimers());
+      const start = Date.now();
+      const slow: Send = async () => (await new Promise((r) => setTimeout(r, 19_000)), ok());
+      const g = new Gate(memory(Date.now).kept, slow, (name, run) => (name === HOST.id ? new Promise(() => undefined) : run()));
+      const ended = oneQuestion(async () => {
+        await g.read(HOSTS.file, "a", HOUR, () => g.ask(HOSTS.file, "a", utf8));
+        return g.read(HOST, "b", HOUR, async () => "b").then(String, () => (Date.now() - start) / 1000);
+      });
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(await ended).toBe(45);
     });
   });
   test("each host has its own queue, in the order they came, and a failure doesn't stop it", async () => {
