@@ -3,6 +3,7 @@
  * alone after a failure, and what's kept of its answers. Everything it knows is in
  * the storage, so another process, or the server after a restart, knows it too.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { Kept } from "../kept.ts";
 import { Tell } from "../tell.ts";
@@ -42,6 +43,12 @@ export const HOST_IDS = Object.values(HOSTS).map((h) => h.id);
 
 /** A whole answer has to be there in this time, and isn't larger than this */
 const LIMITS = { ms: 20_000, bytes: 2_000_000 };
+/** A question that has taken so long, also waiting for its turn, asks for nothing more. Assistants give up after about a minute, and the last answer can take 20 seconds */
+export const PATIENCE = 25_000;
+
+const question = new AsyncLocalStorage<{ since?: number }>();
+/** All that `run` asks for is one question. It begins with the first of it */
+export const oneQuestion = <T>(run: () => T): T => question.run({}, run);
 
 /** Runs one at a time for each host: on a computer over all of its processes */
 export type Alone = <T>(name: string, run: () => Promise<T>) => Promise<T>;
@@ -57,8 +64,6 @@ export function queues(): Alone {
     return next;
   };
 }
-/** Whoever has waited this long for its turn doesn't ask any more: assistants give up after about a minute */
-export const PATIENCE = 40_000;
 
 export interface Read<T> {
   /** When it was read */
@@ -86,24 +91,55 @@ export class Gate {
   }
 
   now = (): number => this.kept.now();
+  /** How long the question that asks has taken. The first call begins the count */
+  private taken(): number {
+    const now = this.now();
+    const asking = question.getStore();
+    return asking ? now - (asking.since ??= now) : 0;
+  }
   named: Kept["named"] = (...parts) => this.kept.named(...parts);
+
+  /**
+   * Runs it when its turn at this host has come. After PATIENCE it asks for nothing
+   * then, but another question may have brought the same by that time. So it waits
+   * for as long as an answer to one that was asked in time can take. A question that
+   * has taken too long already doesn't begin to wait.
+   */
+  private async turn<T>(host: Host, run: () => Promise<T>): Promise<T> {
+    const taken = this.taken();
+    if (taken >= PATIENCE) throw this.late(host);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(this.late(host)), PATIENCE + LIMITS.ms - taken);
+    });
+    try {
+      return await Promise.race([this.alone(host.id, run), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  private late = (host: Host): Tell => this.away([host.id]) ?? new Tell(`${host.name} wasn't asked this time: the answers before it took too long. Ask again in a minute.`);
+  /** Why one of these rests */
+  private away(ids: string[]): Tell | undefined {
+    const [first] = ids.flatMap((id) => this.kept.get<{ why: string }>(`away ${id}`) ?? []);
+    return first && new Tell(first.why);
+  }
 
   /**
    * What `load` brings, `ms` old at most. When it can't be read again it's the last
    * answer, with the reason, or without one a Tell. Whoever asks for the same
-   * meanwhile waits for it, but not for ever: `since` is when the question came.
-   * `load` can't use this for the same host: it would wait for itself.
+   * meanwhile waits for it. `load` can't use this for the same host: it would wait
+   * for itself.
    */
-  async read<T>(host: Host, name: string, ms: number, load: () => Promise<T>, since = this.now()): Promise<Read<T>> {
+  async read<T>(host: Host, name: string, ms: number, load: () => Promise<T>): Promise<Read<T>> {
     const kept = () => this.kept.get<Read<T>>(name);
     const isFresh = (one: Read<T>): boolean => this.now() - one.at < ms;
     const had = kept();
     if (had && isFresh(had)) return had;
     try {
-      return await this.alone(host.id, async () => {
+      return await this.turn(host, async () => {
         const meanwhile = kept();
         if (meanwhile && isFresh(meanwhile)) return meanwhile;
-        if (this.now() - since >= PATIENCE) throw new Tell(`${host.name} wasn't asked this time: the answers before it took too long. Ask again in a minute.`);
         const read = { at: this.now(), value: await load() };
         this.write(name, read);
         return read;
@@ -137,10 +173,9 @@ export class Gate {
 
   /** An answer of 200, or a Tell with the reason. */
   private async answer(host: Host, question: { id: string; name: string }, url: string): Promise<Answer> {
-    for (const { id } of [host, question]) {
-      const away = this.kept.get<{ why: string }>(`away ${id}`);
-      if (away) throw new Tell(away.why);
-    }
+    const away = this.away([host.id, question.id]);
+    if (away) throw away;
+    if (this.taken() >= PATIENCE) throw this.late(host);
     const limit = { what: `asked ${host.id}`, most: host.most, ms: HOUR };
     const allowed = this.kept.allow(limit);
     if (!allowed.ok) throw new Tell(`${host.name} has been asked ${host.most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);

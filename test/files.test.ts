@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } fro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
+import { PATIENCE } from "../src/data/gate.ts";
 import { aloneIn, clear, DIRECTORY_VARIABLE, FILE, locked, openFolder, openKept } from "../src/local/files.ts";
 import { later, temporaryFolder } from "./support/setup.ts";
 
@@ -47,6 +48,26 @@ describe("the lock", () => {
     await expect(alone("a.example", async () => "too early")).rejects.toThrow("Another assistant on this computer");
     go();
     await elsewhere;
+  });
+
+  test("is waited for no longer than a question goes on asking", async () => {
+    const folder = temporaryFolder();
+    let go = (): void => undefined;
+    const elsewhere = locked(join(folder, "fetch-a.example.lock"), () => new Promise<void>((done) => (go = done)));
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    later(() => vi.useRealTimers());
+    let said = "";
+    const second = aloneIn(folder)("a.example", async () => "asked").catch((err: Error) => err.message).then((text) => (said = text));
+    await new Promise((r) => setTimeout(r, 50));
+    vi.setSystemTime(start + PATIENCE - 1_000);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(said).toBe("");
+    vi.setSystemTime(start + PATIENCE + 1);
+    expect(await second).toMatch(/^Another assistant on this computer is still asking/);
+    go();
+    await elsewhere;
+    expect(await aloneIn(folder)("a.example", async () => "asked")).toBe("asked");
   });
 
   test("that can't be had at all is a fault at once, not somebody else's turn", async () => {

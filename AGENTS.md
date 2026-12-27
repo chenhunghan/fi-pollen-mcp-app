@@ -24,7 +24,7 @@ An MCP server that says how much pollen there is in Finland. It runs on the pers
 
 Shared by both versions:
 
-- `src/data/gate.ts`: the only way to a source: its hosts and limits, pauses after a failure, what's kept and for how long. Silence, 5xx, 403 and 429 rest the whole host. A 4xx or an unknown form rests that question only, and so does a 5xx of the monitors' page. A 403 or 429 counts as soon as it begins, whatever its page does. One question at a time asks a host, in the order they came, and one that has waited 40 seconds doesn't ask any more and says so. `send.ts` sends.
+- `src/data/gate.ts`: the only way to a source: its hosts and limits, pauses after a failure, what's kept and for how long. Silence, 5xx, 403 and 429 rest the whole host. A 4xx or an unknown form rests that question only, and so does a 5xx of the monitors' page. A 403 or 429 counts as soon as it begins, whatever its page does. One question at a time asks a host, in the order they came. After 25 seconds a question asks for nothing more and says so (`PATIENCE`), and after 45 it no longer waits for its turn either: assistants give up after about a minute. `send.ts` sends.
 - `src/data/norkko.ts`: the file and the homepage. `monitors.ts`: pine. `sweden.ts`: its counts. `openmeteo.ts`: the model and the temperatures. A reader that can't use an answer throws, and never returns less. What was seen of each: `docs/sources.md`.
 - `src/warmth.ts`: the estimate for pine and spruce. `src/usual.ts`: Turku's table, made by `scripts/usual.mjs`; never change it by hand.
 - `src/places.ts`: Norkko's 8 places, distances, and what an assistant may ask. `src/when.ts`: days and times in Finland. `src/text.ts`: others' texts made safe.

@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { Answers } from "../src/answers.ts";
-import { type Alone, Gate, HOST_IDS, HOSTS, PATIENCE, queues, type Read, utf8 } from "../src/data/gate.ts";
+import { type Alone, Gate, HOST_IDS, HOSTS, oneQuestion, PATIENCE, queues, type Read, utf8 } from "../src/data/gate.ts";
 import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.ts";
 import { Kept } from "../src/kept.ts";
 import { openKept } from "../src/local/files.ts";
 import { Tell } from "../src/tell.ts";
 import { AHEAD, EBAS, FakeHosts, FILE, HOMEPAGE, MODEL, PAST, SWEDEN, THREDDS } from "./emulator/hosts.ts";
-import { later, memory, program, temporaryFolder } from "./support/setup.ts";
+import { later, memory, program, temporaryFolder, timed } from "./support/setup.ts";
 
 const NOW = "2027-06-02T10:00:00+03:00";
 const MINUTE = 60_000;
@@ -198,19 +198,66 @@ describe("what's kept", () => {
     busy = true;
     expect((await g.read(HOST, "a", HOUR, async () => "y")).value).toBe("x");
   });
-  test("whoever waited too long for its turn doesn't ask, and says why; the next question does", async () => {
-    const { gate: g, clock } = gate(() => ({}));
+  test("a question that has taken too long doesn't ask any more, also not for its next request, and says why; the next one does", async () => {
+    const { gate: g, clock, send } = gate(() => ({}));
     const load = vi.fn(async () => "x");
-    const since = clock.at - PATIENCE;
-    await expect(g.read(HOST, "a", HOUR, load, since)).rejects.toThrow(/^Sweden's pollen service wasn't asked this time: the answers before it took too long\. Ask again in a minute\.$/);
-    expect(load).not.toHaveBeenCalled();
-    expect((await g.read(HOST, "a", HOUR, load, since + 1)).value).toBe("x");
+    const WHY = "Sweden's pollen service wasn't asked this time: the answers before it took too long. Ask again in a minute.";
+    const told = (ask: Promise<unknown>) => ask.then(String, (err: Error) => err.message);
+    /** Its first request, and what it hears so much later */
+    const later = (ms: number, next: () => Promise<unknown>) =>
+      oneQuestion(async () => {
+        await g.ask(HOST, `${URL_A}${ms}`, utf8);
+        clock.at += ms;
+        return told(next());
+      });
+    const queued = vi.spyOn(g as unknown as { alone: Alone }, "alone");
+    expect(await later(PATIENCE, () => g.read(HOST, "a", HOUR, load))).toBe(WHY);
+    // It doesn't even wait for its turn
+    expect([load.mock.calls.length, queued.mock.calls.length]).toEqual([0, 0]);
+    expect(await later(PATIENCE, () => g.ask(HOST, `${URL_A}b`, utf8))).toBe(WHY);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await later(PATIENCE - 1, async () => (await g.read(HOST, "a", HOUR, load)).value)).toBe("x");
     // What somebody else has read meanwhile is told all the same
-    expect((await g.read(HOST, "a", HOUR, load, since)).value).toBe("x");
+    expect(await later(PATIENCE, async () => (await g.read(HOST, "a", HOUR, load)).value)).toBe("x");
     clock.at += HOUR;
-    expect((await g.read(HOST, "a", HOUR, load, clock.at - PATIENCE)).old).toContain("wasn't asked this time");
+    expect(await later(PATIENCE, async () => (await g.read(HOST, "a", HOUR, load)).old)).toBe(WHY);
     expect((await g.read(HOST, "a", HOUR, load)).value).toBe("x");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+  describe("while others are asked", () => {
+    /** Each question reads this first, and then something more, when it has seconds left */
+    const waiting = async (names: string[], answer: () => ReturnType<Send>, alone = queues()) => {
+      vi.useFakeTimers({ now: Date.parse(NOW) });
+      later(() => vi.useRealTimers());
+      const heard: string[] = [];
+      const g = new Gate(memory(Date.now).kept, async (url) => (heard.push(url), await new Promise((r) => setTimeout(r, 19_000)), answer()), alone);
+      const start = Date.now();
+      const seconds = () => (Date.now() - start) / 1000;
+      const r = (name: string) => g.read(HOST, name, HOUR, () => g.ask(HOST, name, utf8)).then(({ value }) => value, (err: Error) => err.message);
+      const all = Promise.all(names.map((name) => oneQuestion(async () => ({ first: await r(name), at: seconds(), more: await r(`${name} more`), end: seconds() }))));
+      await vi.advanceTimersByTimeAsync(46_000);
+      // On Cloudflare one that's left would keep the object awake, which the free plan counts
+      return { all: await all, heard, timers: vi.getTimerCount() };
+    };
+    const ok = async () => ({ status: 200, headers: {}, body: bytes("ok") });
+    const LATE = expect.stringMatching(/^Sweden's pollen service wasn't asked this time/);
+
+    test("a question gets what another one brings, also after it would ask itself, and then doesn't wait for more", async () => {
+      const { all, heard, timers } = await waiting(["one", "two", "two"], ok);
+      expect(all.slice(1)).toEqual(Array(2).fill({ first: "ok", at: 38, more: LATE, end: 38 }));
+      expect(heard).toEqual(["one", "two"]);
+      expect(timers).toBe(0);
+    });
+    test("it hears why it took long when the host doesn't answer", async () => {
+      const { all, heard } = await waiting(["one", "two"], () => Promise.reject(new NoAnswer()));
+      for (const { first, more } of all) for (const said of [first, more]) expect(said).toMatch(/^Sweden's pollen service didn't answer\. It's asked again after /);
+      expect(heard).toEqual(["one"]);
+    });
+    test("one whose turn never comes gives up after 45 seconds", async () => {
+      const { all, timers } = await waiting(["one"], ok, () => new Promise(() => undefined));
+      expect(all).toEqual([{ first: LATE, at: 45, more: LATE, end: 45 }]);
+      expect(timers).toBe(0);
+    });
   });
   test("each host has its own queue, in the order they came, and a failure doesn't stop it", async () => {
     const [inTurn, done] = [queues(), [] as string[]];
@@ -278,24 +325,43 @@ describe("the tools ask no more than they need", () => {
     await answers.now({ place: "Oulu" });
     expect(hosts.asked.filter((a) => a === "model")).toHaveLength(1);
   });
-  test("a slow archive costs about a minute, hides no other source, and the monitors that weren't asked say so", async () => {
-    const { answers, hosts, clock } = await program(NOW);
-    const start = clock.at;
+  test("a slow archive hides no other source, and the monitors that weren't asked say so", async () => {
+    const { ask, all, hosts } = timed(NOW, (host) => (host === THREDDS ? 9_000 : 0));
     hosts.behind = 1;
-    hosts.instead = (h) => {
-      if (h.host === THREDDS) clock.at += 17_000;
-      return h.host === EBAS ? { status: 500 } : undefined;
-    };
-    const text = await answers.conifers({});
+    const { usual } = hosts;
+    hosts.usual = (h) => (h.host === EBAS ? { status: 500 } : usual.call(hosts, h));
+    const [{ text, after }] = await all([ask("conifers", {})]) as [Awaited<ReturnType<typeof ask>>];
     expect(text).toContain("Measured in Kumpula, Helsinki, pine family");
     expect(text).toMatch(/\nThe monitor in Sammaltunturi, .+ couldn't be read\. The page with FMI's monitors answered with an error \(500\)\. .+ The archive of FMI's monitors wasn't asked this time: the answers before it took too long\. Ask again in a minute\.\n/);
+    expect(text).toContain("Norkko's bulletin of 2 June.");
     expect(text).not.toContain("Another assistant");
-    expect(clock.at - start).toBe(4 * 17_000);
-    // The time is the question's, also when it went from the page on to the archive
-    const other = await program(NOW);
-    other.hosts.instead = (h) => (h.host === EBAS ? ((other.clock.at += PATIENCE), { status: 500 }) : undefined);
-    expect(await other.answers.conifers({ place: "Helsinki" })).toContain("The archive of FMI's monitors wasn't asked this time");
-    expect(other.hosts.asked.filter((a) => a.startsWith("length"))).toEqual([]);
+    expect(after).toBe(27);
+  });
+
+  // Assistants give up after about a minute
+  describe.each([
+    ["never answer", undefined],
+    ["take 9 seconds", 9_000],
+    ["take 13 seconds", 13_000],
+    ["take 19 seconds", 19_000],
+  ])("when all sources %s", (_, ms) => {
+    /** Each about another place */
+    const places = (n: number) => Array.from({ length: n }, (_, i) => ({ latitude: 60.2 + i / 2, longitude: 25 }));
+    test.each([1, 3, 8, 12])("each of %i different questions at once has its answer within 45 seconds", async (n) => {
+      for (const tool of ["now", "conifers"]) {
+        const { ask, all, hosts } = timed(NOW, () => ms);
+        const said = await all([...places(n), {}].map((place) => ask(tool, place)));
+        expect(Math.max(...said.map((s) => s.after))).toBeLessThanOrEqual(45);
+        // And nobody waited for nothing: the first one has all that there was time for
+        expect(said[0]!.text).toMatch(ms === undefined ? /didn't answer/ : tool === "now" ? /Model for the place you asked about, grains/ : /Measured in Kumpula, Helsinki/);
+        expect(hosts.heard.length).toBeLessThanOrEqual(30);
+      }
+    });
+    test("and so has each that comes while others wait", async () => {
+      const { ask, all } = timed(NOW, () => ms);
+      const said = await all(places(20).map((place, i) => new Promise((go) => setTimeout(go, i * 4_000)).then(() => ask(i % 2 ? "now" : "conifers", place))));
+      expect(Math.max(...said.map((s) => s.after))).toBeLessThanOrEqual(45);
+    });
   });
   test("what was asked, and a no, are still known after a restart", async () => {
     const file = join(temporaryFolder(), "kept.sqlite");

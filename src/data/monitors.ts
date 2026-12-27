@@ -125,16 +125,15 @@ export class Monitors {
   /** The page or, when that can't be read now, whichever of its last answer and the archive goes further. `old` says why. */
   async days({ id, file }: Monitor): Promise<Read<PineDay[]>> {
     const { gate } = this;
-    const since = gate.now();
     const page = await gate
-      .read(HOSTS.monitors, `pine ${id}`, 3 * HOUR, () => gate.ask(HOSTS.monitors, `https://ebas-nrt.nilu.no/plot-html/${id}`, (body) => readPage(utf8(body), gate.now())), since)
+      .read(HOSTS.monitors, `pine ${id}`, 3 * HOUR, () => gate.ask(HOSTS.monitors, `https://ebas-nrt.nilu.no/plot-html/${id}`, (body) => readPage(utf8(body), gate.now())))
       .catch((err: unknown) => {
         if (err instanceof Tell) return { at: 0, value: [], old: err.message };
         throw err;
       });
     if (!page.old) return page;
     try {
-      const archive = await gate.read(HOSTS.archive, `pine archive ${id}`, 3 * HOUR, () => this.fromArchive(file), since);
+      const archive = await gate.read(HOSTS.archive, `pine archive ${id}`, 3 * HOUR, () => this.fromArchive(file));
       const last = (days: PineDay[]): Day => days.at(-1)?.day ?? "";
       return last(archive.value) > last(page.value) ? { ...archive, old: [page.old, archive.old].filter(Boolean).join(" ") } : page;
     } catch (err) {

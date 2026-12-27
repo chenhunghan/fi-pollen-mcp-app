@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import packageJson from "../package.json" with { type: "json" };
 import type { Answers } from "./answers.ts";
+import { oneQuestion } from "./data/gate.ts";
 import { NAMES } from "./places.ts";
 import { Tell } from "./tell.ts";
 import { UNKNOWN, USUAL } from "./usual.ts";
@@ -30,7 +31,7 @@ export function createServer(answers: Answers): McpServer {
   /** The answer, or what the person should hear when there's none. Other errors aren't shown: their text could hold what was asked. */
   const answer = async (run: () => Promise<string>) => {
     try {
-      return { content: [{ type: "text" as const, text: await run() }] };
+      return { content: [{ type: "text" as const, text: await oneQuestion(run) }] };
     } catch (err) {
       return { content: [{ type: "text" as const, text: err instanceof Tell ? err.message : "Something in this program went wrong." }], isError: true };
     }
