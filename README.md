@@ -96,7 +96,7 @@ For another assistant, add a local (stdio) MCP server there, with the command `n
 
 ## Who learns what
 
-- **The services learn roughly where** somebody asks about, to about 10 km, and nothing about who asks or why. Norkko doesn't even learn that.
+- **The services learn roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. Norkko doesn't even learn that.
 - **The server doesn't remember your place or your plants.** Your assistant does. What it read is kept for up to two weeks, on Cloudflare encrypted. There's no log.
 - **The server does nothing by itself.** It asks only when your assistant does, and that can be a routine you've set up.
 - **The company behind your assistant sees everything** you ask and the answers.

@@ -13,7 +13,7 @@ Problems at Cloudflare, GitHub, an assistant or a source belong with them.
 Where somebody asks about is often their home, and a plant says something about their health. So:
 
 - **No tool takes a symptom or an allergy.** Your assistant compares, with what you told it. `pollen_usual_season` can take a plant, which isn't sent or kept.
-- **Coordinates are rounded to 0.1°,** about 10 km, before they leave or are kept.
+- **Coordinates are rounded to 0.1°,** to an area of about 5 by 11 km, before they leave or are kept.
 - **What you typed isn't written down,** and there's no log and no telemetry.
 - **What was read for a place is kept,** and so shows roughly where was asked about. On Cloudflare it's encrypted, and its name in the storage doesn't show the place. On your computer it can be read by you only.
 - **Your assistant keeps what it was told,** in its chat history and by its company's rules. This program has no say in that.
