@@ -85,6 +85,8 @@ export class Gate {
   private kept: Kept;
   private send: Send;
   private alone: Alone;
+  /** Requests an hour, by a host's id, where a server for everybody has another number than HOSTS */
+  most: Record<string, number> = {};
 
   constructor(kept: Kept, send: Send, alone: Alone) {
     this.kept = kept;
@@ -180,9 +182,10 @@ export class Gate {
     const away = this.away([host.id, question.id]);
     if (away) throw away;
     if (this.taken() >= PATIENCE) throw this.late(host);
-    const limit = { what: `asked ${host.id}`, most: host.most, ms: HOUR };
+    const most = this.most[host.id] ?? host.most;
+    const limit = { what: `asked ${host.id}`, most, ms: HOUR };
     const allowed = this.kept.allow(limit);
-    if (!allowed.ok) throw new Tell(`${host.name} has been asked ${host.most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
+    if (!allowed.ok) throw new Tell(`${host.name} has been asked ${most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
     let answer: Answer;
     try {
       answer = await this.send(url, { ...LIMITS, again: () => this.kept.allow(limit).ok });

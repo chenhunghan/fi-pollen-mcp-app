@@ -94,6 +94,16 @@ For another assistant, add a local (stdio) MCP server there, with the command `n
 
 **To delete it,** run `node dist/index.js reset` in the folder, which deletes what it kept. Then remove the server from your assistant, and delete the folder.
 
+## A server for everybody
+
+The code also has a public server, which anyone can use without a PIN. Your own copy isn't one, and no setting makes it one. What's different there:
+
+- There's nothing to sign in to and nothing to set.
+- Everybody shares its limits, so in a busy hour the model's numbers and the estimate can be missing for a place that nobody has asked about yet. Norkko's bulletin, the monitors and Sweden's counts are the same for everyone, so they're there for everyone.
+- What it keeps isn't encrypted. It doesn't keep who asks: [SECURITY.md](SECURITY.md#the-public-server).
+
+How to run one is in [wrangler.public.jsonc](wrangler.public.jsonc). Open-Meteo is free for non-commercial use only, so such a server can't have subscriptions or advertisements.
+
 ## Who learns what
 
 - **The services learn roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. Norkko doesn't even learn that.

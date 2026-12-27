@@ -62,3 +62,30 @@ Turun yliopisto, *Turun siitepölydata 1974–2013*, [10.5281/zenodo.53963](http
 - Google's Pollen API: a billing account, and its answers may not be kept.
 - FMI's SILAM model has no pine or spruce, and took 16 to 39 seconds for one place.
 - Estonia's service lists conifers, and had no data in any year tried.
+
+## What a busy day asks
+
+The limits in `src/data/gate.ts` were set for one family. In the public server (`src/public`) what one person asked for is there for the next one, for 3 to 12 hours. This is an estimate. Nothing of it has been measured at the real services.
+
+**The same for everybody.** All that these can be asked for, however many people there are:
+
+| Source | Different questions | Read again after | Requests a day | Limit an hour |
+| --- | --- | --- | --- | --- |
+| Norkko's file | 1 | 3 hours | 8 | 6 |
+| Norkko's homepage, when the file isn't enough | 1 | 6 hours | 4 | 4 |
+| The monitors' page | 3 | 3 hours | 24 | 12 |
+| Their archive, when the page isn't enough | 3, each of two requests | 3 hours | 48 | 12 |
+| Sweden's counts | 8 | 12 hours | 16 | 12 |
+
+All of it fits into any one hour, so nobody gets only a share of it: the first who asks brings it for everybody.
+
+**Another answer for each place.** Only Open-Meteo. Everyone in the same square of 0.1°, about 5 by 11 km, has the same reading, and Norkko's 8 places are 8 of these squares. The model is one request for a square every 6 hours, and the temperatures are two every 12, from April to mid-July.
+
+- How many new squares the busiest hour of a morning asks the model about, simulated with the population of Finland's towns, a guess of how people ask, and 40 % of the day's families in that hour: about 25 with 100 families a day, 55 with 300, 75 with 500 and 110 with 1,000. Squares of four times that size would save a quarter to a third of it, and the model itself has squares of 0.1°, so they stay.
+- So the public server asks at most 60 times an hour for the model and 30 each for the temperatures, in place of 20. That's enough for about 300 families a day. When it isn't, the answer says when to ask again, and the rest of it is there.
+- That's at most 2,880 a day. Open-Meteo's [free service](https://open-meteo.com/en/pricing) allows fewer than 10,000 a day, 5,000 an hour and 600 a minute, for non-commercial use, which excludes subscriptions and advertisements (read on 27 December 2026). In its [code](https://github.com/open-meteo/open-meteo) a request counts as a tenth of its variables, times a fourteenth of its days when there are more than 14, and at least as one. The model's has 5 variables and 4 days, and the temperatures' one variable and up to 137 days, so each counts as one.
+- Its [terms](https://open-meteo.com/en/terms) say that Cloudflare Workers are counted by their user, not by the internet address that many share. Its code takes the domain from the `CF-Worker` header for that. So other servers on the same domain that ask Open-Meteo count together with this one.
+- When the hour is seen to be full, the next step is a higher limit for the model: 150 with 30 and 30 is still about half of what's free.
+- One caller gets half of what the others have left: of 60 the first gets 30, the next 15, then 8. Some assistants' companies send everybody's requests from few addresses, so they meet this first.
+
+**The server's own hour** is 1,000 requests. An assistant sends 2 to 5 for a question, so that's 200 questions at least. The most that a day can have is 24,000, a quarter of the 100,000 that Cloudflare gives to all Workers of an account together. A request to a source writes up to 6 rows of the 100,000 a day, so Open-Meteo's 2,880 are about 17,000, and an answer from what's kept writes none. Computing sets no limit here: a question whose sources are kept takes 0.2 ms, and one that reads everything anew about 20 ms (measured on a computer, not on Cloudflare).

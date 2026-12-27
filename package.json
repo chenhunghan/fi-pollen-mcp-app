@@ -42,7 +42,7 @@
     "check": "tsc",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "build:check": "wrangler deploy --dry-run --outdir .wrangler/check",
+    "build:check": "wrangler deploy --dry-run --outdir .wrangler/check && wrangler deploy --config wrangler.public.jsonc --dry-run --outdir .wrangler/check-public",
     "build:local": "node scripts/build.mjs"
   },
   "devDependencies": {

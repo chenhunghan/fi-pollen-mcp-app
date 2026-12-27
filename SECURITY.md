@@ -1,6 +1,6 @@
 # Security
 
-What this program protects, and what it can't, on [your own computer](#on-your-own-computer) and [on Cloudflare](#on-cloudflare).
+What this program protects, and what it can't, on [your own computer](#on-your-own-computer) and [on Cloudflare](#on-cloudflare), and what's different on [a public server](#the-public-server).
 
 ## Reporting a problem
 
@@ -59,6 +59,19 @@ The program has no address of its own: only the assistant that started it can ta
 - Cloudflare's logs are off for this Worker, and it writes nothing to them.
 
 **Updates.** With the update workflow, your server takes each new release of this repository. Whoever controls the repository can change what your server does.
+
+## The public server
+
+The code also has a second server, for everybody and without a sign-in (`src/public`). It's no part of your own copy, and no setting opens yours. What's different there:
+
+- **Anybody can ask it.** It has no PIN and no key, it knows nobody, and it gives everyone the same answers.
+- **What it keeps isn't encrypted.** It's in a Durable Object inside the EU, as in the table above. What was read for a place, one of Norkko's 8 or any other, is under the rounded coordinates, an area of about 5 by 11 km. So whoever runs the server can see that somebody asked about that area, and when it was last looked up, but not who. Others can sometimes guess the same for the last hours, because an answer that's there already comes sooner.
+- **It doesn't write down who asks.** To count requests it has internet addresses in memory only, for up to an hour. One address gets 200 requests a minute. All together get 1,000 an hour, and one address at most half of what the others have left of them. IPv6 addresses that begin with the same 48 bits count as one.
+- **It writes down when one of 64 groups of addresses made it ask Open-Meteo,** so that one caller gets at most half of what the others have left of an hour's requests. That counts for an hour, and is deleted within two, or later if nobody asks for anything new. Together with the time of a reading it shows which group that area was looked up for, and not who. For the other sources nothing is written down, because their answers are the same for everybody.
+- **It asks Open-Meteo more often than your own does:** at most 60 times an hour for the model, and 30 each for the past and the coming temperatures. The other sources' limits are the same.
+- **The counts of requests begin anew when its object ends,** which Cloudflare does after some seconds without a request, and at each deployment. The counts of what the sources were asked don't.
+- **The limits aren't a protection against a flood.** A refused request costs a part of the day too, so whoever runs one has to set a limit in front of it, at Cloudflare (`wrangler.public.jsonc`). That one stops only an address that asks very often within seconds. Against slow requests from several addresses there's only the half share: a few leave enough for the others, but about a dozen can use up most of an hour. When it's the server's own hour, everybody else is refused for the rest of it. When it's Open-Meteo's, the model's numbers and the estimate are missing for places that nobody asked about before, and the rest is there.
+- **Another website can't ask it through your browser:** it takes only JSON, and gives no other site leave to send that.
 
 ## Text from the sources
 
