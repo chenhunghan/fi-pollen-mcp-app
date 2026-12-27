@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
+import about from "../public.json" with { type: "json" };
 import { Answers } from "../src/answers.ts";
 import { type Alone, AWAY, Gate, HOST_IDS, HOSTS, oneQuestion, PATIENCE, queues, type Read, STILL_AWAY, utf8 } from "../src/data/gate.ts";
 import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.ts";
@@ -455,6 +456,10 @@ describe("the tools ask no more than they need", () => {
     await ask();
     const start = clock.at;
     const after = async (hours: number) => ((clock.at = start + hours * HOUR - 1), [await ask(), ((clock.at += 1), await ask())]);
+    // As public.json says it to everybody, and SECURITY.md
+    const said = [about.limits.en, about.limits.fi].map((text) => /(\d+) (?:hours|tunnin)\D+(\d+)\D+(\d+)\D+$/.exec(text)!.slice(1).map(Number));
+    expect(said).toEqual([[3, 6, 12], [3, 6, 12]]);
+    expect(readFileSync("SECURITY.md", "utf8")).toContain("It's read again after 3 to 12 hours");
     expect(await after(3)).toEqual([[], ["file", "monitor FI0038U"]]);
     // The file and the monitor were asked an hour less ago
     expect(await after(6)).toEqual([[], ["file", "homepage", "model", "monitor FI0038U"]]);
