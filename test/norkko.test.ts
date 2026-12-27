@@ -513,12 +513,9 @@ describe("the model", () => {
   });
   test("a day is known from 12 hours on, and says from how many when some are missing", async () => {
     const until = (n: number, value = 6) => say((plant, day, hour) => (plant === "birch" ? (day === "2027-05-14" && hour >= n ? null : value) : 0));
-    // On the day when the clocks change there are 23
-    for (const n of [24, 23]) {
-      expect(await until(n)).toContain("birch 6, 6, 6, 6.");
-      expect(await until(n)).not.toContain("the rest of that day");
-    }
-    for (const n of [22, 12]) expect(await until(n)).toMatch(new RegExp(`: birch 6 \\(${n} hours\\), 6, 6, 6\\. Under 1: .+ “\\(${n} hours\\)”: the rest of that day is not known\\. It can be far off`));
+    expect(await until(24)).toContain("birch 6, 6, 6, 6.");
+    expect(await until(24)).not.toContain("the rest of that day");
+    for (const n of [23, 22, 12]) expect(await until(n)).toMatch(new RegExp(`: birch 6 \\(${n} hours\\), 6, 6, 6\\. Under 1: .+ “\\(${n} hours\\)”: the rest of that day is not known\\. It can be far off`));
     expect(await until(11)).toContain("birch ?, 6, 6, 6.");
     // Half a day of nothing isn't a day of nothing
     expect(await until(12, 0)).toContain("Fri–Mon: birch 0 (12 hours), 0, 0, 0. Under 1: alder, grass, mugwort and ragweed. “(12 hours)”: the rest of that day is not known. It can");

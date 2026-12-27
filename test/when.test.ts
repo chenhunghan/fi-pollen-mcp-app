@@ -2,11 +2,14 @@
 import { describe, expect, test } from "vitest";
 import { nearest, PLACES, rounded, whereIs } from "../src/places.ts";
 import { and, cut, decode, own, tidy } from "../src/text.ts";
-import { addDays, clock, dateOf, daysBetween, eachDay, finnishDay, isDay, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "../src/when.ts";
+import { addDays, clock, dateOf, daysBetween, eachDay, finnishDay, hoursIn, isDay, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "../src/when.ts";
 import { MONITORS } from "../src/data/monitors.ts";
 import { STATIONS } from "../src/data/sweden.ts";
 
 describe("days", () => {
+  test("have 24 hours in Finland, but for the two when the clocks change", () => {
+    expect(["2027-03-27", "2027-03-28", "2027-03-29", "2027-10-30", "2027-10-31", "2027-11-01"].map(hoursIn)).toEqual([24, 23, 24, 24, 25, 24]);
+  });
   test.each([
     ["2027-05-14T20:59:00Z", "2027-05-14", "23:59"],
     ["2027-05-14T21:30:00Z", "2027-05-15", "00:30"],

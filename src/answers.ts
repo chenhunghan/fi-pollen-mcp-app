@@ -13,7 +13,7 @@ import { Tell } from "./tell.ts";
 import { and, cut, MOST_CHARACTERS, own } from "./text.ts";
 import { type Dates, type Plant, UNKNOWN, USUAL } from "./usual.ts";
 import { isSeason, NORTHMOST, type Peak, peaks } from "./warmth.ts";
-import { addDays, clock, dateOf, type Day, type Days, daysBetween, eachDay, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "./when.ts";
+import { addDays, clock, dateOf, type Day, type Days, daysBetween, eachDay, hoursIn, sayAge, sayDate, sayDay, sayDays, sayLongDay, weekday } from "./when.ts";
 
 /** A day's mean of pine, in grains/m³. Outside the season none of 1,869 station days reached 30, and four reached 10 */
 const CLEAR = 30;
@@ -59,8 +59,8 @@ export function whole(...all: Line[]): string {
 const isWinter = (today: Day): boolean => today.slice(5) >= "10-01" || today.slice(5) < "03-01";
 /** No level for any place, now or in the days to come, and no line that could be one */
 const isBare = ({ now, next, unread }: Codes): boolean => !unread.length && [now, next].every((levels) => Object.values(levels).every((all) => !all.length));
-/** When it isn't from a whole day. One when the clocks change has 23 hours */
-const sayPart = (hours = 24): string => (hours < 23 ? ` (${hours} hours)` : "");
+/** When it isn't from a whole day */
+const sayPart = (hours: number | undefined, whole: number): string => (hours !== undefined && hours < whole ? ` (${hours} hours)` : "");
 /** A little isn't 0 */
 const amount = (n: number): string => (n > 0 && n < 0.5 ? "under 1" : String(Math.round(n)));
 
@@ -249,7 +249,8 @@ function sayModel(model: Tried<Model>, { place, km }: Where, today: Day): string
   const from = days.findIndex((d) => d >= today);
   if (from < 0) return `${name}: not known for today.${sayOld(model, today)}`;
   const span = [...new Set([days[from]!, days.at(-1)!])].map(weekday).join("–");
-  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from), parts: means[plant].map((n, i) => (n === null ? "" : sayPart(hours?.[plant][i]))).slice(from) }));
+  // It isn't known whether the model tells the 25th hour of the day when the clocks go back
+  const all = MODELLED.map((plant) => ({ plant, some: means[plant].slice(from), parts: means[plant].map((n, i) => (n === null ? "" : sayPart(hours?.[plant][i], Math.min(24, hoursIn(days[i]!))))).slice(from) }));
   const shown = all.filter(({ some, parts }) => some.some((n, i) => n !== null && (n >= 1 || parts[i])));
   const partly = [...new Set(shown.flatMap(({ parts }) => parts.filter(Boolean)))].map((part) => `“${part.trim()}”`);
   const rest = all.filter((a) => !shown.includes(a));
@@ -326,7 +327,7 @@ function sayMeasured({ one, km, read }: Measured, today: Day): string {
   const from = [addDays(newest.day, -2), ...("day" in status ? [status.day] : [])].sort()[0]!;
   const days = eachDay({ from, to: newest.day }).map((day) => {
     const found = read.value.find((d) => d.day === day);
-    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${sayPart(found.hours)}` : "not known"}`;
+    return `${sayDay(day, today)} ${found ? `${amount(found.mean)}${sayPart(found.hours, hoursIn(day))}` : "not known"}`;
   });
   return `Measured in ${name}, pine family, grains/m³ a day: ${days.join(", ")}.${why}`;
 }

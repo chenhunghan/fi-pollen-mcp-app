@@ -256,6 +256,12 @@ Sources: FMI/EBAS (CC BY 4.0); Naturhistoriska riksmuseet (CC BY-SA 4.0); Turun 
     hosts.pine[HELSINKI] = (at) => (dateOf(at) === "2027-05-31" ? undefined : dateOf(at) === "2027-06-01" && new Date(at).getUTCHours() < 6 ? Number.NaN : 40);
     expect(line(await answers.conifers(HOME), "Measured")).toContain("30 May 40, 31 May not known, 1 June 40 (18 hours).");
   });
+  test("one missing hour is said, also on the day of 25 hours", async () => {
+    const { answers, hosts } = await program("2027-11-02T10:00:00+02:00");
+    // 30 October has 24 hours and lacks one, 31 October has all of its 25, and 1 November lacks one
+    hosts.pine[HELSINKI] = (at) => (["2027-10-30T09", "2027-11-01T09"].includes(new Date(at).toISOString().slice(0, 13)) ? Number.NaN : 1);
+    expect(line(await answers.conifers(HOME), "Measured")).toContain("30 October 1 (23 hours), 31 October 1, 1 November 1 (23 hours).");
+  });
   test("over a change of the clocks, a day of 23 hours is whole", async () => {
     const { answers, hosts } = await program("2027-03-30T10:00:00+03:00");
     hosts.pine[HELSINKI] = () => 1;

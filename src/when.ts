@@ -31,6 +31,12 @@ export const addDays = (day: Day, n: number): Day => dayAt(utc(day) + n * DAY);
 export const daysBetween = (from: Day, to: Day): number => Math.round((utc(to) - utc(from)) / DAY);
 export const eachDay = ({ from, to }: Days): Day[] => Array.from({ length: Math.max(0, daysBetween(from, to) + 1) }, (_, i) => addDays(from, i));
 
+/** How long it is in Finland: 23 or 25 hours when the clocks change, which they do before noon */
+export function hoursIn(day: Day): number {
+  const noon = (d: Day): number => Number(clock(utc(d) + DAY / 2).slice(0, 2));
+  return 24 + noon(addDays(day, -1)) - noon(day);
+}
+
 /** A day as Finns write it, "14.5.2027". Undefined when there's no such day */
 export function finnishDay(day: string, month: string, year: string): Day | undefined {
   const found = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
