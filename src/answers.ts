@@ -54,6 +54,8 @@ export function whole(...all: Line[]): string {
     said[longest] = short.lastIndexOf("“") > short.lastIndexOf("”") ? `${short}”` : short;
   }
 }
+/** Then a bulletin comes only now and then. By Turku's counts, nothing usually starts before March or ends after September */
+const isWinter = (today: Day): boolean => today.slice(5) >= "10-01" || today.slice(5) < "03-01";
 /** A little isn't 0 */
 const amount = (n: number): string => (n > 0 && n < 0.5 ? "under 1" : String(Math.round(n)));
 
@@ -120,7 +122,7 @@ export class Answers {
     const isOld = daysBetween(day, today) > FRESH_DAYS;
     const why = missing.join(" ");
     return [
-      isOld ? `Norkko's newest bulletin${unsure ? " that could be read" : ""} is of ${sayLongDay(day)}, ${sayAge(day, today)}: not today's situation.` : `Norkko's bulletin of ${sayLongDay(day)}, ${sayAge(day, today)}.`,
+      isOld ? `Norkko's newest bulletin${unsure ? " that could be read" : ""} is of ${sayLongDay(day)}, ${sayAge(day, today)}: not today's situation.${isWinter(today) ? " From October to February that's usual: it's outside the pollen season." : ""}` : `Norkko's bulletin of ${sayLongDay(day)}, ${sayAge(day, today)}.`,
       noText && sayNoText("its text", words, today),
       !map ? `NOT ALL: its levels by place couldn't be read. ${ISNT_NONE} ${why}` : unsure ? `${day < today ? "There may be a newer one. " : ""}${why}` : map.day < day && missing.length > 0 && `Its levels by place couldn't be read. ${why}`,
     ].filter(Boolean).join(" ");
