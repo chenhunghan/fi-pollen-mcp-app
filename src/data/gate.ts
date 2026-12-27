@@ -15,6 +15,8 @@ export const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 /** So long a failure is remembered. Waiting for a service that's down takes long each time */
 export const AWAY = 2 * MINUTE;
+/** … and after another one within the hour. Every two minutes, one monitor that's away would use up the requests of the others */
+export const STILL_AWAY = 20 * MINUTE;
 /** An old answer is shown with its date when there's no newer one, but not for ever */
 export const LASTS = 14 * DAY;
 
@@ -164,7 +166,9 @@ export class Gate {
     const question = { id: this.named("question", createHash("sha256").update(url).digest("base64url")), name: host.name };
     const { body } = await this.answer(host, question, url);
     try {
-      return understand(body);
+      const understood = understand(body);
+      for (const { id } of [host, question]) this.kept.remove(`failed ${id}`);
+      return understood;
     } catch (err) {
       // Not what was thrown: its text could hold a part of the answer
       throw this.failed(question, err instanceof Without ? "came without what was asked for this time" : "answered in a form that this server doesn't know");
@@ -192,8 +196,10 @@ export class Gate {
     return answer;
   }
 
-  /** Remembers that it's in trouble, and says so. */
-  private failed({ id, name }: { id: string; name: string }, what: string, ms = AWAY): Tell {
+  /** Remembers that it's in trouble, and says so. `asked` is how long it wants to be left alone itself */
+  private failed({ id, name }: { id: string; name: string }, what: string, asked?: number): Tell {
+    const ms = asked ?? (this.kept.get(`failed ${id}`) === undefined ? AWAY : STILL_AWAY);
+    this.kept.put(`failed ${id}`, 1, HOUR);
     const why = `${name} ${what}. It's asked again after ${this.after(ms)}.`;
     this.kept.put(`away ${id}`, { why }, ms);
     return new Tell(why);

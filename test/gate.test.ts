@@ -8,7 +8,7 @@ import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.t
 import { Kept } from "../src/kept.ts";
 import { openKept } from "../src/local/files.ts";
 import { Tell } from "../src/tell.ts";
-import { AHEAD, EBAS, FakeHosts, FILE, HOMEPAGE, MODEL, PAST, SWEDEN, THREDDS } from "./emulator/hosts.ts";
+import { AHEAD, EBAS, FakeHosts, FILE, HOMEPAGE, MODEL, PALLAS, PAST, SWEDEN, THREDDS } from "./emulator/hosts.ts";
 import { later, memory, program, temporaryFolder, timed } from "./support/setup.ts";
 
 const NOW = "2027-06-02T10:00:00+03:00";
@@ -99,6 +99,38 @@ describe("a host that's in trouble", () => {
     }
     // Nobody reads it, so it isn't left open
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+  // It was seen: one monitor's page failed for hours, and the others' didn't
+  test("one monitor that's away doesn't use up the requests of the others, also when somebody asks all the time", async () => {
+    const { answers, hosts, clock } = await program(NOW);
+    hosts.instead = (h) => (h.path.endsWith(PALLAS) ? { status: 500 } : undefined);
+    const start = clock.at;
+    for (; clock.at < start + 8 * HOUR; clock.at += 3 * MINUTE) {
+      const text = await answers.conifers({});
+      for (const name of ["Kumpula, Helsinki", "Vehmasmäki, Kuopio"]) {
+        const said = text.split("\n").find((line) => line.includes(name));
+        expect(said, new Date(clock.at).toISOString()).toMatch(/^Measured in /);
+        expect(said, new Date(clock.at).toISOString()).not.toContain("couldn't be read");
+      }
+    }
+    const tries = hosts.asked.filter((a) => a === `monitor ${PALLAS}`).length;
+    expect(tries).toBeLessThanOrEqual(4 * 8);
+    expect(tries).toBeGreaterThanOrEqual(3 * 8);
+  });
+  test("one that fails again is left alone for longer, until it has answered", async () => {
+    let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
+    const { clock, ask, send } = gate((url) => answer(url));
+    const after = async (minutes: number) => ((clock.at += minutes * MINUTE), ask());
+    expect(await ask()).toMatch(/It's asked again after 10:02\.$/);
+    expect(await after(2)).toMatch(/It's asked again after 10:22\.$/);
+    expect(await after(20)).toMatch(/It's asked again after 10:42\.$/);
+    answer = () => ({});
+    expect(await after(20)).toBe("ok");
+    answer = () => ({ status: 500 });
+    expect(await after(1)).toMatch(/It's asked again after 10:45\.$/);
+    // Long after the last failure, one is the first again
+    expect(await after(61)).toMatch(/It's asked again after 11:46\.$/);
+    expect(send).toHaveBeenCalledTimes(6);
   });
   test("a mistake of this program isn't told as the host's", async () => {
     const { ask, kept } = gate(() => new Error("a bug"));

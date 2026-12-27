@@ -105,7 +105,7 @@ Details: [SECURITY.md](SECURITY.md).
 
 ## When something is wrong
 
-- **"NOT ALL"**, or "couldn't be read": a source didn't answer, or its form has changed. The rest is there. Ask again in a few minutes. When it says that something is too long and cut, asking again doesn't help.
+- **"NOT ALL"**, or "couldn't be read": a source didn't answer, or its form has changed. The rest is there. Ask again after the time that the answer names. When it says that something is too long and cut, asking again doesn't help.
 - **"Not today's situation"**: Norkko's newest bulletin is more than 4 days old. That's usual from autumn to early spring.
 - **Your town isn't found**: Norkko has 8 places. Ask your assistant to use the coordinates of your town instead, and you get the nearest of them.
 - **It isn't what you feel outside**: pollen changes from street to street and hour to hour. These are values for a whole region.
