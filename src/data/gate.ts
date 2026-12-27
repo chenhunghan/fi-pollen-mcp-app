@@ -15,7 +15,7 @@ export const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 /** So long a failure is remembered. Waiting for a service that's down takes long each time */
 export const AWAY = 2 * MINUTE;
-/** … and after another one within the hour. Every two minutes, one monitor that's away would use up the requests of the others */
+/** … and after another one within the hour. Every two minutes, one monitor that's away would use up the requests of the others. The host itself only when another question failed too, or one that always fails would close it for all */
 export const STILL_AWAY = 20 * MINUTE;
 /** An old answer is shown with its date when there's no newer one, but not for ever */
 export const LASTS = 14 * DAY;
@@ -36,9 +36,9 @@ export const HOSTS = {
   monitors: { id: "ebas-nrt.nilu.no", name: "The page with FMI's monitors", most: 12, apart: true },
   archive: { id: "thredds.nilu.no", name: "The archive of FMI's monitors", most: 12 },
   sweden: { id: "api.pollenrapporten.se", name: "Sweden's pollen service", most: 12 },
-  model: { id: "air-quality-api.open-meteo.com", name: "Open-Meteo's pollen model", most: 20 },
-  past: { id: "archive-api.open-meteo.com", name: "Open-Meteo's weather archive", most: 20 },
-  ahead: { id: "api.open-meteo.com", name: "Open-Meteo's weather forecast", most: 20 },
+  model: { id: "air-quality-api.open-meteo.com", name: "Open-Meteo's pollen model", most: 20, apart: true },
+  past: { id: "archive-api.open-meteo.com", name: "Open-Meteo's weather archive", most: 20, apart: true },
+  ahead: { id: "api.open-meteo.com", name: "Open-Meteo's weather forecast", most: 20, apart: true },
 } as const satisfies Record<string, Host>;
 /** On a computer, a reset waits for all of them */
 export const HOST_IDS = Object.values(HOSTS).map((h) => h.id);
@@ -123,10 +123,10 @@ export class Gate {
     }
   }
   private late = (host: Host): Tell => this.away([host.id]) ?? new Tell(`${host.name} wasn't asked this time: the answers before it took too long. Ask again in a minute.`);
-  /** Why one of these rests */
+  /** Why one of these rests, and of two the one that does so for longer. Version 0.1.2 didn't keep until when */
   private away(ids: string[]): Tell | undefined {
-    const [first] = ids.flatMap((id) => this.kept.get<{ why: string }>(`away ${id}`) ?? []);
-    return first && new Tell(first.why);
+    const [longest] = ids.flatMap((id) => this.kept.get<{ why: string; until?: number }>(`away ${id}`) ?? []).sort((a, b) => (b.until ?? 0) - (a.until ?? 0));
+    return longest && new Tell(longest.why);
   }
 
   /**
@@ -194,21 +194,31 @@ export class Gate {
     try {
       answer = await this.send(url, { ...LIMITS, again: () => this.kept.allow(limit).ok });
     } catch (err) {
-      if (err instanceof NoAnswer) throw this.failed(host, "didn't answer");
+      if (err instanceof NoAnswer) throw this.failed(question, "didn't answer", host);
       throw err;
     }
     const pause = pauseOf(answer, this.now());
-    if (pause !== undefined) throw this.failed(host, "turned this server's request away", pause);
-    if (answer.status !== 200) throw this.failed(answer.status < 500 || host.apart ? question : host, `answered with an error (${answer.status})`);
+    if (pause !== undefined) throw this.rest(host, "turned this server's request away", pause);
+    if (answer.status !== 200) throw this.failed(question, `answered with an error (${answer.status})`, answer.status < 500 || host.apart ? undefined : host);
     return answer;
   }
 
-  /** Remembers that it's in trouble, and says so. `asked` is how long it wants to be left alone itself */
-  private failed({ id, name }: { id: string; name: string }, what: string, asked?: number): Tell {
-    const ms = asked ?? (this.kept.get(`failed ${id}`) === undefined ? AWAY : STILL_AWAY);
-    this.kept.put(`failed ${id}`, 1, HOUR);
+  /** Remembers that a question failed, and says so. With `host`, the others may fail too */
+  private failed(question: { id: string; name: string }, what: string, host?: Host): Tell {
+    let ms = this.kept.get(`failed ${question.id}`) === undefined ? AWAY : STILL_AWAY;
+    this.kept.put(`failed ${question.id}`, 1, HOUR);
+    if (host) {
+      const last = this.kept.get<string>(`failed ${host.id}`);
+      const all = last === undefined || last === question.id ? AWAY : STILL_AWAY;
+      this.kept.put(`failed ${host.id}`, question.id, HOUR);
+      this.rest(host, what, all);
+      ms = Math.max(ms, all);
+    }
+    return this.rest(question, what, ms);
+  }
+  private rest({ id, name }: { id: string; name: string }, what: string, ms: number): Tell {
     const why = `${name} ${what}. It's asked again after ${this.after(ms)}.`;
-    this.kept.put(`away ${id}`, { why }, ms);
+    this.kept.put(`away ${id}`, { why, until: this.now() + ms }, ms);
     return new Tell(why);
   }
   /** With its day when that isn't today's, and never "tomorrow": it's kept. The minute after, so that it's true from its start on */

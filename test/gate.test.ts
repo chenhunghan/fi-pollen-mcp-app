@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { Answers } from "../src/answers.ts";
-import { type Alone, Gate, HOST_IDS, HOSTS, oneQuestion, PATIENCE, queues, type Read, utf8 } from "../src/data/gate.ts";
+import { type Alone, AWAY, Gate, HOST_IDS, HOSTS, oneQuestion, PATIENCE, queues, type Read, STILL_AWAY, utf8 } from "../src/data/gate.ts";
 import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.ts";
 import { Kept } from "../src/kept.ts";
 import { openKept } from "../src/local/files.ts";
@@ -152,6 +152,67 @@ describe("a host that's in trouble", () => {
     const wrong = hosts.heard.filter(isWrong).length;
     expect([wrong, hosts.asked.filter((a) => a === "sweden").length]).toEqual([4, 11]);
   });
+  // Each place is another question to Open-Meteo, and one may be somewhere that it has nothing for
+  test.each<[string, Instead | "hang up", number]>([
+    ["comes as an error", { status: 500 }, 100],
+    ["never comes", "hang up", 85],
+  ])("one place whose answer %s doesn't close Open-Meteo for the others, also when somebody asks all the time", async (_, instead, least) => {
+    const { answers, hosts, clock } = await program(NOW);
+    const isIt = (h: Heard) => h.path.includes("latitude=61.5&");
+    hosts.instead = (h) => (isIt(h) ? instead : undefined);
+    const got = { now: 0, conifers: 0 };
+    for (let i = 0; i < 100; i++) {
+      for (let half = 0; half < 10; half++, clock.at += MINUTE / 2) for (const tool of ["now", "conifers"] as const) await answers[tool]({ latitude: 61.5, longitude: 23.8 });
+      for (const tool of ["now", "conifers"] as const) {
+        // Another square each time, a few an hour
+        const text = await answers[tool]({ latitude: 60 + (i % 10) / 10, longitude: 24 + Math.floor(i / 10) / 10 });
+        if (text.includes(tool === "now" ? "Model for the place you asked about, grains" : "Estimate from temperatures at the place you asked about: pine's peak")) got[tool]++;
+      }
+    }
+    expect(got.now).toBeGreaterThanOrEqual(least);
+    expect(got.conifers).toBeGreaterThanOrEqual(least);
+    expect(hosts.heard.filter((h) => isIt(h) && h.host === MODEL).length).toBeLessThanOrEqual(4 + 3 * 8);
+  });
+  test("a host that's silent to two different questions is left alone for longer, and to one question only that one is", async () => {
+    let answer: Parameters<typeof gate>[0] = () => new NoAnswer();
+    const { clock, ask, send } = gate((url) => answer(url));
+    const after = (minutes: number, url: string) => ((clock.at += minutes * MINUTE), ask(url));
+    expect(await after(0, "one")).toMatch(/It's asked again after 10:02\.$/);
+    expect(await after(2, "one")).toMatch(/It's asked again after 10:22\.$/);
+    // The others wait for as long as it takes to see whether it's the host
+    expect(await after(0, "two")).toMatch(/It's asked again after 10:04\.$/);
+    expect(await after(2, "two")).toMatch(/It's asked again after 10:24\.$/);
+    expect(await after(0, "one")).toMatch(/It's asked again after 10:24\.$/);
+    expect(await after(10, "three")).toMatch(/It's asked again after 10:24\.$/);
+    expect(send).toHaveBeenCalledTimes(3);
+    answer = () => ({});
+    expect(await after(10, "three")).toBe("ok");
+    answer = () => new NoAnswer();
+    // Any answer shows that the host is there, but says nothing about a question of its own
+    expect(await after(0, "four")).toMatch(/It's asked again after 10:26\.$/);
+    expect(await after(2, "one")).toMatch(/It's asked again after 10:46\.$/);
+    expect(await after(0, "five")).toMatch(/It's asked again after 10:46\.$/);
+  });
+  test("a question's own failures are forgotten when it's answered", async () => {
+    let status = 404;
+    const { clock, ask } = gate(() => ({ status }));
+    const after = async (minutes: number, now: number) => ((clock.at += minutes * MINUTE), (status = now), ask());
+    expect(await after(0, 404)).toMatch(/after 10:02\.$/);
+    expect(await after(2, 404)).toMatch(/after 10:22\.$/);
+    expect(await after(20, 200)).toBe("ok");
+    expect(await after(1, 404)).toMatch(/after 10:25\.$/);
+  });
+  test("a pause that the host itself asks for isn't cut short by an earlier failure", async () => {
+    let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
+    const { clock, ask, send } = gate((url) => answer(url));
+    await ask();
+    clock.at += 2 * MINUTE;
+    answer = () => ({ status: 429, headers: { "retry-after": "7200" } });
+    expect(await ask()).toBe("Sweden's pollen service turned this server's request away. It's asked again after 12:02.");
+    clock.at += 2 * HOUR - 1;
+    expect(await ask(`${URL_A}b`)).toContain("turned this server's request away");
+    expect(send).toHaveBeenCalledTimes(2);
+  });
   test("one that fails again is left alone for longer, until it has answered", async () => {
     let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
     const { clock, ask, send } = gate((url) => answer(url));
@@ -202,6 +263,7 @@ describe("the most requests in an hour", () => {
     // As SECURITY.md says
     expect(readFileSync("SECURITY.md", "utf8")).toContain(`in an hour at most ${HOSTS.file.most} to Norkko's file, ${HOSTS.homepage.most} to its homepage, ${HOSTS.monitors.most} each to the monitors' page, their archive and Sweden, and ${HOSTS.model.most} to each of Open-Meteo's.`);
     expect([HOSTS.archive.most, HOSTS.sweden.most, HOSTS.past.most, HOSTS.ahead.most]).toEqual([12, 12, 20, 20]);
+    expect(readFileSync("SECURITY.md", "utf8")).toContain(`is left alone for ${AWAY / MINUTE} minutes, and for ${STILL_AWAY / MINUTE} when it fails again within an hour.`);
   });
 });
 
