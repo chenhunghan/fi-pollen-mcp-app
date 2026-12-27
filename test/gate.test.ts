@@ -17,8 +17,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const bytes = (text: string) => new TextEncoder().encode(text);
-const HOST = HOSTS.sweden;
-const URL_A = "https://api.pollenrapporten.se/a";
+const HOST = HOSTS.archive;
+const URL_A = "https://thredds.nilu.no/a";
 
 /** One gate whose answers the test makes */
 function gate(answer: (url: string) => Partial<Omit<Answer, "body">> & { body?: string } | Error) {
@@ -37,14 +37,14 @@ function gate(answer: (url: string) => Partial<Omit<Answer, "body">> & { body?: 
 
 describe("a host that's in trouble", () => {
   test.each([
-    ["silence", new NoAnswer(), "Sweden's pollen service didn't answer.", 2],
-    ["500", { status: 500 }, "Sweden's pollen service answered with an error (500).", 2],
-    ["403", { status: 403 }, "Sweden's pollen service turned this server's request away.", 60],
-    ["429", { status: 429 }, "Sweden's pollen service turned this server's request away.", 15],
-    ["429 for longer", { status: 429, headers: { "retry-after": "7200" } }, "Sweden's pollen service turned this server's request away.", 120],
-    ["429 until a time", { status: 429, headers: { "retry-after": "Wed, 02 Jun 2027 08:00:00 GMT" } }, "Sweden's pollen service turned this server's request away.", 60],
-    ["429 for less than we wait", { status: 429, headers: { "retry-after": "1" } }, "Sweden's pollen service turned this server's request away.", 15],
-    ["429 for a year", { status: 429, headers: { "retry-after": "31536000" } }, "Sweden's pollen service turned this server's request away.", 24 * 60],
+    ["silence", new NoAnswer(), "The archive of FMI's monitors didn't answer.", 2],
+    ["500", { status: 500 }, "The archive of FMI's monitors answered with an error (500).", 2],
+    ["403", { status: 403 }, "The archive of FMI's monitors turned this server's request away.", 60],
+    ["429", { status: 429 }, "The archive of FMI's monitors turned this server's request away.", 15],
+    ["429 for longer", { status: 429, headers: { "retry-after": "7200" } }, "The archive of FMI's monitors turned this server's request away.", 120],
+    ["429 until a time", { status: 429, headers: { "retry-after": "Wed, 02 Jun 2027 08:00:00 GMT" } }, "The archive of FMI's monitors turned this server's request away.", 60],
+    ["429 for less than we wait", { status: 429, headers: { "retry-after": "1" } }, "The archive of FMI's monitors turned this server's request away.", 15],
+    ["429 for a year", { status: 429, headers: { "retry-after": "31536000" } }, "The archive of FMI's monitors turned this server's request away.", 24 * 60],
   ])("%s: isn't asked for anything until the time that's told", async (_, first, said, minutes) => {
     let answer: Parameters<typeof gate>[0] = () => first;
     const { clock, ask, send } = gate((url) => answer(url));
@@ -66,7 +66,7 @@ describe("a host that's in trouble", () => {
     const { clock, send, gate: g } = gate((url) => (url === URL_A ? answer : {}));
     const wrong = (body: Uint8Array) => (utf8(body) === "ok" ? "ok" : utf8(Uint8Array.of(0xff)));
     const ask = (url: string) => g.ask(HOST, url, wrong).catch((err: Error) => err.message);
-    expect(await ask(URL_A)).toBe(`Sweden's pollen service ${said}. It's asked again after 10:02.`);
+    expect(await ask(URL_A)).toBe(`The archive of FMI's monitors ${said}. It's asked again after 10:02.`);
     expect(await ask(URL_A)).toContain(said);
     expect(await ask(`${URL_A}b`)).toBe("ok");
     expect(send).toHaveBeenCalledTimes(2);
@@ -96,7 +96,7 @@ describe("a host that's in trouble", () => {
       later(() => vi.unstubAllGlobals());
       const { kept } = memory(() => Date.parse(NOW));
       const g = new Gate(kept, send, queues());
-      await expect(g.ask(HOST, URL_A, utf8), how).rejects.toThrow(`Sweden's pollen service turned this server's request away. It's asked again after ${until}.`);
+      await expect(g.ask(HOST, URL_A, utf8), how).rejects.toThrow(`The archive of FMI's monitors turned this server's request away. It's asked again after ${until}.`);
     }
     // Nobody reads it, so it isn't left open
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -176,7 +176,42 @@ describe("a host that's in trouble", () => {
     expect(got.conifers).toBeGreaterThanOrEqual(least);
     expect(hosts.heard.filter((h) => isIt(h) && h.host === MODEL).length).toBeLessThanOrEqual(4 + 3 * 8);
   });
-  test("an error says nothing about the other monitors or places, and it does about Norkko and Sweden", async () => {
+  // One request for each: the server for everybody asks 60 times an hour, so this leaves enough for when it's back
+  test("Open-Meteo is asked every 2 minutes while it's down, whoever asks about whatever place", async () => {
+    const { answers, hosts, clock, gate: g } = await program(NOW);
+    g.forAll = { most: { [MODEL]: 60 }, lasts: {} };
+    const squares = Array.from({ length: 75 }, (_, i) => ({ latitude: 60 + (i % 10) / 10, longitude: 21 + Math.floor(i / 10) / 10 }));
+    hosts.instead = (h) => (h.host === MODEL ? { status: 500 } : undefined);
+    // Each minute somebody asks about a new place, and all the others ask again about theirs
+    for (let i = 0; i < 15; i++, clock.at += MINUTE) for (const at of squares.slice(0, i + 1)) await answers.now(at);
+    expect(hosts.asked.filter((a) => a === "model")).toHaveLength(8);
+    hosts.instead = () => undefined;
+    const known = async (all: typeof squares) => (await Promise.all(all.map((at) => answers.now(at)))).filter((text) => text.includes("grains/m³ a day, ")).length;
+    let got = 0;
+    for (const at of squares.slice(15)) {
+      await known(squares.slice(0, 15));
+      got += await known([at]);
+      clock.at += MINUTE;
+    }
+    // These and the 15 are all that the hour has room for
+    expect(got).toBe(45);
+    expect(await known(squares.slice(0, 15))).toBe(15);
+  });
+  test("a station in Sweden whose counts both fail closes the others for 2 minutes at a time, and not for good", async () => {
+    const { answers, hosts, clock, kept } = await program(NOW);
+    hosts.instead = (h) => (h.host === SWEDEN && /region_id=[^&]*3232&/.test(h.path) ? { status: 500 } : undefined);
+    const start = clock.at;
+    const [missing, closed]: [Record<string, number[]>, number[]] = [{ Turku: [], Vaasa: [], Oulu: [] }, []];
+    for (let minute = 0; minute < 86; minute++, clock.at = start + minute * MINUTE) {
+      expect(await answers.conifers({ place: "Utsjoki" })).toMatch(/\nCounted in Kiruna.+ not known\./);
+      if (kept.get(`away ${SWEDEN}`)) closed.push(minute);
+      for (const [place, when] of Object.entries(missing)) if (!/\nCounted in .+ Pine: 640 on .+ Spruce: 3 on /.test(await answers.conifers({ place }))) when.push(minute);
+    }
+    const first = [0, 1, 2, 3, 4, 5];
+    expect(missing).toEqual({ Turku: first, Vaasa: first, Oulu: first });
+    expect(closed.filter((minute) => minute > 5).length).toBeLessThanOrEqual(80 / 5);
+  });
+  test("an error says nothing about the other monitors, stations or places, and it does about Norkko and the archive", async () => {
     const { gate: g } = gate((url) => (url.endsWith("wrong") ? { status: 500 } : {}));
     const others: string[] = [];
     for (const host of Object.values(HOSTS)) {
@@ -187,7 +222,40 @@ describe("a host that's in trouble", () => {
       if (other === "ok") others.push(host.id);
       else expect(other).toBe(why);
     }
-    expect(others).toEqual([EBAS, MODEL, PAST, AHEAD]);
+    expect(others).toEqual([EBAS, SWEDEN, MODEL, PAST, AHEAD]);
+  });
+  test("errors to two different questions in a row are about the host too, for 2 minutes and never longer", async () => {
+    let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
+    const { clock, gate: g, send } = gate((url) => answer(url));
+    const after = (minutes: number, url: string) => ((clock.at += minutes * MINUTE), g.ask(HOSTS.sweden, url, utf8).catch((err: Error) => err.message));
+    const until = (time: string) => `Sweden's pollen service answered with an error (500). It's asked again after ${time}.`;
+    expect(await after(0, "one")).toBe(until("10:02"));
+    // The same one again is no other, however often
+    expect(await after(2, "one")).toBe(until("10:22"));
+    expect(await after(1, "two")).toBe(until("10:05"));
+    expect(await after(1, "three")).toBe(until("10:05"));
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(await after(1, "three")).toBe(until("10:07"));
+    expect(await after(0, "four")).toBe(until("10:07"));
+    // One that has failed before rests for longer by itself, and the host doesn't
+    expect(await after(2, "two")).toBe(until("10:27"));
+    expect(await after(1, "four")).toBe(until("10:09"));
+    answer = () => ({});
+    expect(await after(1, "four")).toBe("ok");
+    // After an answer, one alone is about itself again
+    answer = (url) => (url === "five" ? { status: 500 } : {});
+    expect(await after(0, "five")).toBe(until("10:11"));
+    expect(await after(0, "six")).toBe("ok");
+  });
+  test("silence after another question's error closes a host for 2 minutes: 20 are only for silence twice", async () => {
+    let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
+    const { clock, gate: g } = gate((url) => answer(url));
+    const ask = (url: string) => g.ask(HOSTS.monitors, url, utf8).catch((err: Error) => err.message);
+    await ask("one");
+    answer = () => new NoAnswer();
+    expect(await ask("two")).toMatch(/didn't answer\. It's asked again after 10:02\.$/);
+    clock.at += 2 * MINUTE;
+    expect(await ask("three")).toMatch(/didn't answer\. It's asked again after 10:22\.$/);
   });
   test("a host that's silent to two different questions is left alone for longer, and to one question only that one is", async () => {
     let answer: Parameters<typeof gate>[0] = () => new NoAnswer();
@@ -234,7 +302,7 @@ describe("a host that's in trouble", () => {
     await ask();
     clock.at += 2 * MINUTE;
     answer = () => ({ status: 429, headers: { "retry-after": "7200" } });
-    expect(await ask()).toBe("Sweden's pollen service turned this server's request away. It's asked again after 12:02.");
+    expect(await ask()).toBe("The archive of FMI's monitors turned this server's request away. It's asked again after 12:02.");
     clock.at += 2 * HOUR - 1;
     expect(await ask(`${URL_A}b`)).toContain("turned this server's request away");
     expect(send).toHaveBeenCalledTimes(2);
@@ -261,7 +329,7 @@ describe("a host that's in trouble", () => {
   });
   test("what a reader throws isn't told: it could hold a part of the answer", async () => {
     const { gate: g } = gate(() => ({}));
-    await expect(g.ask(HOST, URL_A, () => { throw new Error("secret part"); })).rejects.toThrow(/^Sweden's pollen service answered in a form that this server doesn't know\. It's asked again after 10:02\.$/);
+    await expect(g.ask(HOST, URL_A, () => { throw new Error("secret part"); })).rejects.toThrow(/^The archive of FMI's monitors answered in a form that this server doesn't know\. It's asked again after 10:02\.$/);
   });
 });
 
@@ -270,7 +338,7 @@ describe("the most requests in an hour", () => {
     const { ask, clock, send, gate: g } = gate(() => ({}));
     for (let i = 0; i < HOST.most; i++) expect(await ask(`${URL_A}${i}`)).toBe("ok");
     clock.at += 10 * MINUTE;
-    expect(await ask()).toBe("Sweden's pollen service has been asked 12 times in the last hour, the most this server does. It can go on after 11:00.");
+    expect(await ask()).toBe("The archive of FMI's monitors has been asked 12 times in the last hour, the most this server does. It can go on after 11:00.");
     expect(await g.ask(HOSTS.model, "https://air-quality-api.open-meteo.com/", utf8)).toBe("ok");
     expect(send).toHaveBeenCalledTimes(HOST.most + 1);
     clock.at += 50 * MINUTE;
@@ -356,7 +424,7 @@ describe("what's kept", () => {
   test("a question that has taken too long doesn't ask any more, also not for its next request, and says why; the next one does", async () => {
     const { gate: g, clock, send } = gate(() => ({}));
     const load = vi.fn(async () => "x");
-    const WHY = "Sweden's pollen service wasn't asked this time: the answers before it took too long. Ask again in a minute.";
+    const WHY = "The archive of FMI's monitors wasn't asked this time: the answers before it took too long. Ask again in a minute.";
     const told = (ask: Promise<unknown>) => ask.then(String, (err: Error) => err.message);
     /** Its first request, and what it hears so much later */
     const later = (ms: number, next: () => Promise<unknown>) =>
@@ -382,7 +450,7 @@ describe("what's kept", () => {
   test("or it says what trouble the next host is in, when it's in some", async () => {
     const { gate: g, clock, ask } = gate((url) => (url === URL_A ? new NoAnswer() : {}));
     const why = await ask();
-    expect(why).toMatch(/^Sweden's pollen service didn't answer\. It's asked again after /);
+    expect(why).toMatch(/^The archive of FMI's monitors didn't answer\. It's asked again after /);
     const said = await oneQuestion(async () => {
       await g.ask(HOSTS.file, "https://siirto.siitepoly.fi/a", utf8);
       clock.at += PATIENCE;
@@ -407,7 +475,7 @@ describe("what's kept", () => {
       return { all: await all, heard, timers: vi.getTimerCount() };
     };
     const ok = async () => ({ status: 200, headers: {}, body: bytes("ok") });
-    const LATE = expect.stringMatching(/^Sweden's pollen service wasn't asked this time/);
+    const LATE = expect.stringMatching(/^The archive of FMI's monitors wasn't asked this time/);
 
     test("a question gets what another one brings, also after it would ask itself, and then doesn't wait for more", async () => {
       const { all, heard, timers } = await waiting(["one", "two", "two"], ok);
@@ -417,7 +485,7 @@ describe("what's kept", () => {
     });
     test("it hears why it took long when the host doesn't answer", async () => {
       const { all, heard } = await waiting(["one", "two"], () => Promise.reject(new NoAnswer()));
-      for (const { first, more } of all) for (const said of [first, more]) expect(said).toMatch(/^Sweden's pollen service didn't answer\. It's asked again after /);
+      for (const { first, more } of all) for (const said of [first, more]) expect(said).toMatch(/^The archive of FMI's monitors didn't answer\. It's asked again after /);
       expect(heard).toEqual(["one"]);
     });
     test("one whose turn never comes gives up after 45 seconds", async () => {

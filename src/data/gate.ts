@@ -27,7 +27,7 @@ export interface Host {
   name: string;
   /** Requests an hour at most */
   most: number;
-  /** A 5xx says nothing about its other questions */
+  /** One question's 5xx says nothing about the others. Only when another one's follows, before any answer, does it */
   apart?: true;
 }
 export const HOSTS = {
@@ -35,7 +35,7 @@ export const HOSTS = {
   homepage: { id: "norkko.fi", name: "Norkko's homepage", most: 4 },
   monitors: { id: "ebas-nrt.nilu.no", name: "The page with FMI's monitors", most: 12, apart: true },
   archive: { id: "thredds.nilu.no", name: "The archive of FMI's monitors", most: 12 },
-  sweden: { id: "api.pollenrapporten.se", name: "Sweden's pollen service", most: 12 },
+  sweden: { id: "api.pollenrapporten.se", name: "Sweden's pollen service", most: 12, apart: true },
   model: { id: "air-quality-api.open-meteo.com", name: "Open-Meteo's pollen model", most: 20, apart: true },
   past: { id: "archive-api.open-meteo.com", name: "Open-Meteo's weather archive", most: 20, apart: true },
   ahead: { id: "api.open-meteo.com", name: "Open-Meteo's weather forecast", most: 20, apart: true },
@@ -182,7 +182,7 @@ export class Gate {
     const { body } = await this.answer(host, question, url);
     try {
       const understood = understand(body);
-      if (last) for (const { id } of [host, question]) this.kept.remove(`failed ${id}`);
+      if (last) for (const name of [`failed ${host.id}`, `error ${host.id}`, `failed ${question.id}`]) this.kept.remove(name);
       return understood;
     } catch (err) {
       // Not what was thrown: its text could hold a part of the answer
@@ -208,20 +208,26 @@ export class Gate {
     }
     const pause = pauseOf(answer, this.now());
     if (pause !== undefined) throw this.rest(host, "turned this server's request away", pause);
-    if (answer.status !== 200) throw this.failed(question, `answered with an error (${answer.status})`, answer.status < 500 || host.apart ? undefined : host);
+    if (answer.status !== 200) throw this.failed(question, `answered with an error (${answer.status})`, answer.status < 500 ? undefined : host, host.apart);
     return answer;
   }
 
-  /** Remembers that a question failed, and says so. With `host`, the others may fail too */
-  private failed(question: { id: string; name: string }, what: string, host?: Host): Tell {
+  /** Remembers that a question failed, and says so. With `host`, the others may fail too. When it's `apart`, that takes two of them */
+  private failed(question: { id: string; name: string }, what: string, host?: Host, apart = false): Tell {
     let ms = this.kept.get(`failed ${question.id}`) === undefined ? AWAY : STILL_AWAY;
     this.kept.put(`failed ${question.id}`, 1, HOUR);
     if (host) {
-      const last = this.kept.get<string>(`failed ${host.id}`);
-      const all = last === undefined || last === question.id ? AWAY : STILL_AWAY;
-      this.kept.put(`failed ${host.id}`, question.id, HOUR);
-      this.rest(host, what, all);
-      ms = Math.max(ms, all);
+      const name = `${apart ? "error" : "failed"} ${host.id}`;
+      const last = this.kept.get<string>(name);
+      const areTwo = last !== undefined && last !== question.id;
+      // Two are enough until it answers
+      this.kept.put(name, apart && areTwo ? "two" : question.id, HOUR);
+      if (areTwo || !apart) {
+        // Never for longer when it's `apart`: one station's two counts would close the others for good
+        const all = areTwo && !apart ? STILL_AWAY : AWAY;
+        this.rest(host, what, all);
+        ms = Math.max(ms, all);
+      }
     }
     return this.rest(question, what, ms);
   }
